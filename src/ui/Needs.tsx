@@ -54,6 +54,10 @@ export function Needs({ pet }: Props) {
           Alimenta o da agua para rellenarlos.
         </p>
       )}
+      {pet.popo > 60 && (
+        <p className="needs-hint">Hay popó acumulado. Limpia su zona.</p>
+      )}
+      {pet.enfermo && <p className="needs-hint">Parece enfermo. Limpia y alimenta.</p>}
       <p className="needs-hint">
         Cambia a modo números con el botón del encabezado cuando quieras.
       </p>

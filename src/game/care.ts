@@ -8,7 +8,11 @@ export function pushDiario(pet: Pet, plantilla: string): void {
 }
 
 /** Acumulación de popó y peso por minuto. */
-export function applyCareMinute(pet: Pet, offlineProtection = false): void {
+export function applyCareMinute(
+  pet: Pet,
+  rng: () => number = Math.random,
+  offlineProtection = false,
+): void {
   if (!pet.viva) return;
 
   // Popó: se acumula lentamente.
@@ -20,7 +24,7 @@ export function applyCareMinute(pet: Pet, offlineProtection = false): void {
 
   // Enfermedad: probabilidad si higiene baja y popó alto.
   if (!pet.enfermo && pet.stats.higiene < 30 && pet.popo > 60) {
-    if (Math.random() < 0.02) {
+    if (rng() < 0.02) {
       pet.enfermo = true;
       pushDiario(pet, 'enfermo');
     }
@@ -82,6 +86,9 @@ export function applyCareMinute(pet: Pet, offlineProtection = false): void {
       pushDiario(pet, 'llamada_perdida');
     }
   }
+
+  // Reinicio diario de snacks.
+  if (pet.edadMinutos % 1440 === 0) pet.snacksHoy = 0;
 
   // Estado de ánimo.
   pet.estadoAnimo = computeMood(pet);

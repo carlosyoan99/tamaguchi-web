@@ -71,7 +71,7 @@ export function simulate(
       applyDecay(pet, 1, { offlineProtection: opts.offlineProtection });
       applyPetAction(pet, agent.decide(pet));
     }
-    applyCareMinute(pet, opts.offlineProtection);
+    applyCareMinute(pet, opts.rng, opts.offlineProtection);
 
     countCriticalMinute(pet);
     agent.afterStep();

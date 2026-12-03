@@ -1,3 +1,4 @@
+import { pushDiario } from '../game/care';
 import type { OwnerAction, OwnerActionResult, Pet } from '../types';
 
 /** El dueño siempre tiene despensa: alimentar rellena el comedero, no lo vacía. */
@@ -84,7 +85,7 @@ export function applyOwnerAction(pet: Pet, action: OwnerAction): OwnerActionResu
       if (!pet.llamadaActiva) return { ok: false, monedas: 0, reason: 'sin_llamada' };
       pet.llamadaActiva = null;
       pet.pideAtencion = false;
-      pet.diario.push({ plantilla: 'respondio_llamada', edadMinutos: pet.edadMinutos });
+      pushDiario(pet, 'respondio_llamada');
       return { ok: true, monedas: 2 };
   }
   return { ok: true, monedas: 0 };

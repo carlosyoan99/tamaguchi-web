@@ -124,7 +124,7 @@ export const useGame = create<GameStore>()((set, get) => ({
       simMinutesTotal: state.simMinutesTotal + res.minutosSimulados,
       lastRealTs: avance.lastRealTs,
       clockRemainder: avance.remainder,
-      aviso: res.muerte === 'edad' ? 'Tu mascota ha fallecido de vieja. 😢' : state.aviso,
+      aviso: res.muerte === 'edad' ? 'Tu mascota ha fallecido de vieja.' : state.aviso,
     });
     persist(get());
   },
@@ -154,7 +154,7 @@ export const useGame = create<GameStore>()((set, get) => ({
       });
       simulados = res.minutosSimulados;
       if (res.muerte === 'edad') {
-        aviso = 'Tu mascota ha fallecido de vieja mientras no estabas. 😢';
+        aviso = 'Tu mascota ha fallecido de vieja mientras no estabas.';
       } else if (pet.stats.salud < 30) {
         aviso = 'Mientras no estabas tu mascota pasó apuros. Revísala cuanto antes.';
       } else if (res.minutosSimulados >= 60) {

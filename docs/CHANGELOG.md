@@ -2,6 +2,24 @@
 
 Formato basado en Keep a Changelog. Versionado SemVer con pre-releases `0.x.y`.
 
+## [0.2.1] — 2026-12-03
+
+Correcciones y completado de la v0.2.0.
+
+### Corregido
+
+- El azar de la enfermedad pasa por el PRNG semillado (reproducibilidad).
+- El estado de ánimo refleja la enfermedad.
+- `responder_llamada` usa el tope del diario.
+- Eliminados emojis del aviso de muerte.
+- Snacks se reinician cada día.
+
+### Añadido
+
+- Mendigar cuando hay 3 o más care mistakes.
+- Pistas ambientales de popó y enfermedad en modo misterio.
+- Pruebas de llamadas de cuidado, diario y popó (92 pruebas en total).
+
 ## [0.2.0] — 2026-12-03
 
 Sistemas clásicos de cuidado y pistas ambientales.

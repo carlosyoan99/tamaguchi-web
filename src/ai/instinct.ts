@@ -17,5 +17,6 @@ export function checkInstinct(pet: Pet): PetAction | null {
   if (s.higiene < 15) return 'limpiarse';
   if (pet.popo > 80) return 'limpiarse';
   if (pet.enfermo) return 'buscar_dueno';
+  if (pet.careMistakes >= 3 && !pet.durmiendo) return 'buscar_dueno';
   return null;
 }
