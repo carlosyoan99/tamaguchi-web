@@ -137,6 +137,10 @@ export function sanitizePet(raw: unknown): Pet {
       : 'idle'),
     minijuegosHoy: Math.max(0, Math.floor(num(raw.minijuegosHoy, 0))),
     ultimoMinijuegoDia: Math.max(0, Math.floor(num(raw.ultimoMinijuegoDia, 0))),
+    ubicacion: typeof raw.ubicacion === 'string' && raw.ubicacion ? raw.ubicacion : 'casa',
+    posicion: isRecord(raw.posicion)
+      ? { x: Math.max(0, Math.floor(num(raw.posicion.x, 0))), y: Math.max(0, Math.floor(num(raw.posicion.y, 0))) }
+      : { x: 0, y: 0 },
   };
 }
 

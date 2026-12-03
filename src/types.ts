@@ -116,6 +116,10 @@ export interface Pet {
   estadoAnimo: Mood;
   /** Minijuegos jugados hoy (tope diario). */
   minijuegosHoy: number;
+  /** Zona actual del pet (v0.4.0). */
+  ubicacion: string;
+  /** Posición en el grid (v0.4.0). */
+  posicion: { x: number; y: number };
   /** Día simulado del último minijuego. */
   ultimoMinijuegoDia: number;
 }

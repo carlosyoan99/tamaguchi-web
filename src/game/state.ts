@@ -29,6 +29,8 @@ export function createPet(nombre = 'Blob'): Pet {
     estadoAnimo: 'idle',
     minijuegosHoy: 0,
     ultimoMinijuegoDia: 0,
+    ubicacion: 'casa',
+    posicion: { x: 0, y: 0 },
   };
 }
 
@@ -39,5 +41,6 @@ export function clonePet(pet: Pet): Pet {
     stats: { ...pet.stats },
     llamadaActiva: pet.llamadaActiva ? { ...pet.llamadaActiva } : null,
     diario: pet.diario.map((e) => ({ ...e })),
+    posicion: { ...pet.posicion },
   };
 }
