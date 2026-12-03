@@ -8,6 +8,7 @@ import { Onboarding } from './ui/Onboarding';
 import { BrainPanel } from './ui/BrainPanel';
 import { Memorial } from './ui/Memorial';
 import { Minigames } from './ui/Minigames';
+import { Shop } from './ui/Shop';
 import { Icon } from './ui/Icon';
 import { playBeep } from './game/sound';
 import './App.css';
@@ -157,6 +158,8 @@ export default function App() {
       <BrainPanel />
 
       {pet.viva && <Minigames />}
+
+      {pet.viva && <Shop />}
 
       {!pet.viva && <Memorial />}
 

@@ -3,9 +3,9 @@ import { INPUT_SIZE } from '../ai/brain';
 import { randomSeed } from '../ai/rng';
 import { getStage } from '../game/lifecycle';
 import { createPet } from '../game/state';
-import type { CareCallType, DisplayMode, Pet, Stats } from '../types';
+import type { CareCallType, DisplayMode, Pet, Stats, InventoryItem, MemorialEntry } from '../types';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const SAVE_KEY = 'tamaguchi-save';
 export const SAVE_INTERVAL_MS = 10_000;
 export const MONEDAS_MAXIMAS = 99_999;
@@ -18,8 +18,9 @@ export interface Settings {
   display: DisplayMode | null;
 }
 
+
 export interface SaveData {
-  schemaVersion: 3;
+  schemaVersion: 4;
   pet: Pet;
   monedas: number;
   simMinutesTotal: number;
@@ -28,6 +29,16 @@ export interface SaveData {
   seed: number;
   settings: Settings;
   brain: BrainState;
+  /** Inventario de la tienda (v0.4.0). */
+  inventario?: InventoryItem[];
+  /** Decoraciones colocadas (ids) (v0.4.0). */
+  decoracion?: string[];
+  /** Logros desbloqueados (ids) (v0.4.0). */
+  logros?: string[];
+  /** Marca de tiempo (ms) hasta la que dura el modo vacaciones (v0.4.0). */
+  vacacionesHasta?: number;
+  /** Memorial de mascotas fallecidas (v0.4.0). */
+  memorial?: MemorialEntry[];
 }
 
 /** Alias corto usado por el store. */
@@ -146,6 +157,11 @@ function freshSave(now: number, seed = randomSeed()): SaveData {
     seed,
     settings: { speed: 1, debug: false, display: null },
     brain: new Brain(undefined, seed).serialize(),
+    inventario: [],
+    decoracion: [],
+    logros: [],
+    vacacionesHasta: 0,
+    memorial: [],
   };
 }
 
@@ -169,7 +185,31 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
   const version = typeof data.schemaVersion === 'number' ? data.schemaVersion : undefined;
 
   if (version === SCHEMA_VERSION) {
-    return { save: sanitizeV2(data, now), warnings: [] };
+    return { save: sanitizeSave(data, now), warnings: [] };
+  }
+
+  // v0.3: esquema 3 → 4. Se conservan pet y cerebro; se añaden campos de tienda/logros/memorial.
+  if (version === 3) {
+    const seed = num(data.seed, randomSeed());
+    const save: SaveData = {
+      schemaVersion: SCHEMA_VERSION,
+      pet: sanitizePet(data.pet),
+      monedas: Math.max(0, Math.min(MONEDAS_MAXIMAS, num(data.monedas, 0))),
+      simMinutesTotal: Math.max(0, num(data.simMinutesTotal, 0)),
+      lastRealTs: num(data.lastRealTs, now),
+      clockRemainder: Math.max(0, num(data.clockRemainder, 0)),
+      seed,
+      settings: sanitizeSettings(data.settings),
+      brain: isBrainState(data.brain)
+        ? { ...data.brain, seed: num(data.brain.seed, seed) }
+        : new Brain(undefined, seed).serialize(),
+      inventario: Array.isArray(data.inventario) ? (data.inventario as InventoryItem[]) : [],
+      decoracion: Array.isArray(data.decoracion) ? (data.decoracion as string[]) : [],
+      logros: Array.isArray(data.logros) ? (data.logros as string[]) : [],
+      vacacionesHasta: Math.max(0, num(data.vacacionesHasta, 0)),
+      memorial: Array.isArray(data.memorial) ? (data.memorial as MemorialEntry[]) : [],
+    };
+    return { save, warnings: [] };
   }
 
   // v0.1.1 con esquema 1: se conserva todo y se añade el modo de visualización.
@@ -183,23 +223,27 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
       lastRealTs: num(data.lastRealTs, now),
       clockRemainder: Math.max(0, num(data.clockRemainder, 0)),
       seed,
-      settings: {
+              settings: {
         speed: Math.max(
           0.01,
           Math.min(100, num((data.settings as Record<string, unknown>)?.speed, 1)),
         ),
         debug: (data.settings as Record<string, unknown>)?.debug === true,
-        // Un jugador de v1 ya vio los números: no se le interrumpe con onboarding.
         display: 'numeros',
       },
       brain: isBrainState(data.brain)
         ? { ...data.brain, seed: num(data.brain.seed, seed) }
         : new Brain(undefined, seed).serialize(),
+      inventario: [],
+      decoracion: [],
+      logros: [],
+      vacacionesHasta: 0,
+      memorial: [],
     };
     return { save, warnings: [] };
   }
 
-  // v0.2: esquema 2 → 3. Se conservan pet y cerebro; se añaden campos de minijuegos.
+  // v0.2: esquema 2 → 4. Se conservan pet y cerebro; se añaden campos v0.4.
   if (version === 2) {
     const seed = num(data.seed, randomSeed());
     const save: SaveData = {
@@ -214,6 +258,11 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
       brain: isBrainState(data.brain)
         ? { ...data.brain, seed: num(data.brain.seed, seed) }
         : new Brain(undefined, seed).serialize(),
+      inventario: [],
+      decoracion: [],
+      logros: [],
+      vacacionesHasta: 0,
+      memorial: [],
     };
     return { save, warnings: [] };
   }
@@ -232,6 +281,11 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
         seed,
         settings: { speed: 1, debug: false, display: 'numeros' },
         brain: new Brain(undefined, seed).serialize(),
+        inventario: [],
+        decoracion: [],
+        logros: [],
+        vacacionesHasta: 0,
+        memorial: [],
       },
       warnings: [
         'Partida de v0.1 migrada: los pesos de la red (14 entradas) se descartaron por cambio de topología.',
@@ -245,7 +299,7 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
   };
 }
 
-function sanitizeV2(data: Record<string, unknown>, now: number): SaveData {
+function sanitizeSave(data: Record<string, unknown>, now: number): SaveData {
   const seed = num(data.seed, randomSeed());
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -259,6 +313,11 @@ function sanitizeV2(data: Record<string, unknown>, now: number): SaveData {
     brain: isBrainState(data.brain)
       ? { ...data.brain, seed: num(data.brain.seed, seed) }
       : new Brain(undefined, seed).serialize(),
+    inventario: Array.isArray(data.inventario) ? (data.inventario as InventoryItem[]) : [],
+    decoracion: Array.isArray(data.decoracion) ? (data.decoracion as string[]) : [],
+    logros: Array.isArray(data.logros) ? (data.logros as string[]) : [],
+    vacacionesHasta: Math.max(0, num(data.vacacionesHasta, 0)),
+    memorial: Array.isArray(data.memorial) ? (data.memorial as MemorialEntry[]) : [],
   };
 }
 

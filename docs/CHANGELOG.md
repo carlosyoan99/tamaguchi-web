@@ -116,6 +116,24 @@ Primer esqueleto jugable.
 - Instinto, ε-greedy y modo debug (`Ctrl+Shift+D`).
 - Monedas por cuidado, guardado en localStorage y catch-up offline.
 
+## [0.4.0] — 2026-12-03
+
+Tienda, decoración, logros y Dexie.
+
+### Añadido
+
+- Tienda data-driven con durabilidad de juguetes.
+- Decoración con bono pasivo.
+- 14 logros declarativos con evaluación positiva/negativa.
+- Calendario de cuidado y modo vacaciones.
+- Memorial base con entradas.
+- Fundación Dexie + migración localStorage→IndexedDB (espejo) y migración v3→v4.
+- UI de tienda.
+
+### Cambiado
+
+- Esquema de guardado v3 → v4 con campos de inventario, decoración, logros, vacaciones y memorial.
+
 ## [0.3.1] — 2026-12-03
 
 Auditoría de v0.3.0: iconos PWA 192/512, caché de runtime en el service worker,

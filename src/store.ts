@@ -7,6 +7,7 @@ import { simulate } from './game/engine';
 import { clonePet } from './game/state';
 import { advanceTime } from './game/time';
 import { applyOwnerAction as applyOwnerActionToPet } from './actions/owner';
+import { putSave, clearSave } from './storage/db';
 import {
   createDefaultSave,
   memoryBackend,
@@ -16,7 +17,7 @@ import {
   type SaveData,
   type StorageBackend,
 } from './storage/save';
-import type { DisplayMode, OwnerAction, OwnerActionResult, Pet, PetAction } from './types';
+import type { DisplayMode, OwnerAction, OwnerActionResult, Pet, PetAction, InventoryItem, MemorialEntry } from './types';
 
 const backend: StorageBackend =
   typeof localStorage !== 'undefined' ? localStorage : memoryBackend();
@@ -36,6 +37,11 @@ export const TIME_SCALES = [1, 10, 60] as const;
 interface GameStore {
   pet: Pet;
   monedas: number;
+  inventario: InventoryItem[];
+  decoracion: string[];
+  logros: string[];
+  vacacionesHasta: number;
+  memorial: MemorialEntry[];
   simMinutesTotal: number;
   lastRealTs: number;
   clockRemainder: number;
@@ -68,6 +74,11 @@ function buildSave(s: GameStore): SaveData {
     schemaVersion: SCHEMA_VERSION,
     pet: s.pet,
     monedas: s.monedas,
+    inventario: s.inventario,
+    decoracion: s.decoracion,
+    logros: s.logros,
+    vacacionesHasta: s.vacacionesHasta,
+    memorial: s.memorial,
     simMinutesTotal: s.simMinutesTotal,
     lastRealTs: s.lastRealTs,
     clockRemainder: s.clockRemainder,
@@ -79,6 +90,12 @@ function buildSave(s: GameStore): SaveData {
 
 const persist = (state: GameStore, force = false): void => {
   scheduler.maybeSave(() => buildSave(state), Date.now(), force);
+  // Espejo asíncrono en IndexedDB (Dexie). No bloquea ni rompe si no hay IDB.
+  try {
+    void putSave(buildSave(state)).catch(() => {});
+  } catch {
+    /* ignore */
+  }
 };
 
 const reloadBrain = (): void => {
@@ -88,6 +105,11 @@ const reloadBrain = (): void => {
 export const useGame = create<GameStore>()((set, get) => ({
   pet: loaded.save.pet,
   monedas: loaded.save.monedas,
+  inventario: loaded.save.inventario ?? [],
+  decoracion: loaded.save.decoracion ?? [],
+  logros: loaded.save.logros ?? [],
+  vacacionesHasta: loaded.save.vacacionesHasta ?? 0,
+  memorial: loaded.save.memorial ?? [],
   simMinutesTotal: loaded.save.simMinutesTotal,
   lastRealTs: loaded.save.lastRealTs,
   clockRemainder: loaded.save.clockRemainder,
@@ -251,11 +273,21 @@ export const useGame = create<GameStore>()((set, get) => ({
 
   reset: () => {
     manager.clear();
+    try {
+      void clearSave().catch(() => {});
+    } catch {
+      /* ignore */
+    }
     reloadBrain();
     const fresh = createDefaultSave();
     set({
       pet: fresh.pet,
       monedas: 0,
+      inventario: [],
+      decoracion: [],
+      logros: [],
+      vacacionesHasta: 0,
+      memorial: [],
       simMinutesTotal: 0,
       lastRealTs: fresh.lastRealTs,
       clockRemainder: 0,

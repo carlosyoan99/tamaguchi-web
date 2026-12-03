@@ -26,6 +26,27 @@ export type OwnerAction = (typeof OWNER_ACTIONS)[number];
 
 export type LifeStage = 'bebe' | 'joven' | 'adulto' | 'anciano' | 'muerto';
 
+/** Item del inventario con durabilidad (v0.4.0). */
+export interface InventoryItem {
+  id: string;
+  durabilidad: number;
+}
+
+/** Alias en español usado por módulos de v0.4.0. */
+export type InventarioItem = InventoryItem;
+
+/** Entrada del memorial (v0.4.0). */
+export interface MemorialEntry {
+  nombre: string;
+  edadMinutos: number;
+  muerte: 'edad' | 'negligencia' | null;
+  monedas: number;
+  fecha: number;
+}
+
+/** Alias en español. */
+export type EntradaMemorial = MemorialEntry;
+
 export type DeathCause = 'edad' | 'negligencia';
 
 /** Cómo quiere el jugador ver el estado de la mascota. */
