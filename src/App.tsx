@@ -6,7 +6,9 @@ import { Actions } from './ui/Actions';
 import { Needs } from './ui/Needs';
 import { Onboarding } from './ui/Onboarding';
 import { BrainPanel } from './ui/BrainPanel';
+import { Memorial } from './ui/Memorial';
 import { Icon } from './ui/Icon';
+import { playBeep } from './game/sound';
 import './App.css';
 
 export default function App() {
@@ -20,12 +22,18 @@ export default function App() {
   const toggleDebug = useGame((s) => s.toggleDebug);
   const chooseDisplay = useGame((s) => s.chooseDisplay);
   const dismissAviso = useGame((s) => s.dismissAviso);
+  const pideAtencion = useGame((s) => s.pet.pideAtencion);
 
   // Al montar, recupera el tiempo que la pestaña estuvo cerrada.
   useEffect(() => {
     catchUp();
     if (new URLSearchParams(window.location.search).get('debug') === '1') toggleDebug();
   }, [catchUp, toggleDebug]);
+
+  // Sonido base al pedir atención.
+  useEffect(() => {
+    if (pideAtencion) playBeep();
+  }, [pideAtencion]);
 
   // Reloj: el tick no asume 1 s, mide el tiempo real transcurrido (F-01).
   useEffect(() => {
@@ -119,6 +127,8 @@ export default function App() {
       </main>
 
       <BrainPanel />
+
+      {!pet.viva && <Memorial />}
 
       {display === null && <Onboarding onChoose={chooseDisplay} />}
     </div>

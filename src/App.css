@@ -635,3 +635,9 @@ button.danger {
     animation: none;
   }
 }
+
+.pet-sprite {
+  display: block;
+  margin: 0 auto;
+  image-rendering: pixelated;
+}

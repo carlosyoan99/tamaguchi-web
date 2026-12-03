@@ -65,6 +65,8 @@ describe('diario', () => {
     applyOwnerAction(pet, 'responder_llamada');
     for (const e of pet.diario) {
       expect(e.plantilla).toMatch(/^[a-z_]+$/);
+      expect(e.plantilla).not.toMatch(/\d/);
+      expect(e.plantilla).not.toMatch(/hora|minuto|segundo/i);
     }
   });
 });

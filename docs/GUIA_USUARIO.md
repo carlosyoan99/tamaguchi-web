@@ -26,6 +26,20 @@ Tres pestañas:
 - **Laboratorio**: pesos, export/import JSON, forzar acciones, reiniciar
   cerebro, velocidad ×1/×10/×60 y comparación A/B.
 
+## Sistemas clásicos (v0.2.0)
+
+- **Popó**: se acumula; límpiala con «Limpiar».
+- **Luz**: enciéndela/apágala; de noche conviene apagar para dormir.
+- **Enfermedad**: aparece con higiene baja y popó alto; limpia y alimenta.
+- **Snacks**: suben felicidad y hambre, pero más de 3 al día cuenta como error.
+- **Peso y disciplina**: se derivan del cuidado y la educación.
+- **Llamadas de cuidado**: el pet te busca; responde en 15 min simulados o
+  cuenta como *care mistake*.
+- **Pistas (modo misterio)**: comedero/bebedero, popó, enfermedad y llamadas.
+- **Diario**: registro vago por plantillas, sin horas.
+- **Sonido**: beep al pedir atención (respeta `prefers-reduced-motion`).
+- **Memorial**: al morir se muestra un resumen y puedes exportar el cerebro.
+
 ## Atajos
 
 - `Ctrl + Shift + D` alterna el modo debug (muestra el vector de estado).
