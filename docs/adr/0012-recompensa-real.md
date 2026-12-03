@@ -13,8 +13,8 @@ anti-NaN para garantizar estabilidad en 100 semillas × 60 días.
 
 - `applyPetAction` devuelve si la acción tuvo efecto real.
 - El motor llama a `agent.reward(prev, accion, efectiva)` tras cada acción.
-- `Brain.reward` registra la experiencia con peso 1.0 si fue efectiva y 0.0
-  si no (las inefectivas no se añaden).
+- `Brain.reward` registra la experiencia con peso 0.1 si fue efectiva (las
+  inefectivas no se añaden).
 - El SGD usa el peso recortado a [-1, 1].
 - Tras cada paso se recortan los pesos a [-5, 5].
 - Antes de entrenar se guarda un checkpoint; si el resultado no es finito se

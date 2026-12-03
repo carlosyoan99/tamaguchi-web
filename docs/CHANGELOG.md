@@ -115,3 +115,8 @@ Primer esqueleto jugable.
 - Red neuronal 14-16-12-7 en TypeScript puro, con imitación del dueño.
 - Instinto, ε-greedy y modo debug (`Ctrl+Shift+D`).
 - Monedas por cuidado, guardado en localStorage y catch-up offline.
+
+## [0.3.1] — 2026-12-03
+
+Auditoría de v0.3.0: iconos PWA 192/512, caché de runtime en el service worker,
+ADR 0012 alineado al peso 0.1, versión bump.
