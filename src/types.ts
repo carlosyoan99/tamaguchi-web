@@ -133,6 +133,14 @@ export interface Pet {
   vinculo: number;
   /** ¿Hay otra mascota cerca? (input vector). */
   otroPetCerca: boolean;
+  /** Padres (nombres) (v0.6.0). */
+  padres: string[];
+  /** Rasgos heredables (v0.6.0). */
+  rasgos: string[];
+  /** Porcentaje de herencia configurado (v0.6.0). */
+  herencia: number;
+  /** Alias en español. */
+  progenitores: string[];
   /** Día simulado del último minijuego. */
   ultimoMinijuegoDia: number;
 }

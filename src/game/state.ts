@@ -35,6 +35,10 @@ export function createPet(nombre = 'Blob', tipo: PetType = 'perro'): Pet {
     especie: tipo,
     vinculo: 0,
     otroPetCerca: false,
+    padres: [],
+    rasgos: [],
+    herencia: 50,
+    progenitores: [],
   };
 }
 
@@ -50,5 +54,9 @@ export function clonePet(pet: Pet): Pet {
     especie: pet.especie,
     vinculo: pet.vinculo,
     otroPetCerca: pet.otroPetCerca,
+    padres: pet.padres,
+    rasgos: pet.rasgos,
+    herencia: pet.herencia,
+    progenitores: pet.progenitores,
   };
 }

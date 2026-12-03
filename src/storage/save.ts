@@ -5,7 +5,7 @@ import { getStage } from '../game/lifecycle';
 import { createPet } from '../game/state';
 import type { CareCallType, DisplayMode, Pet, Stats, InventoryItem, MemorialEntry } from '../types';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 export const SAVE_KEY = 'tamaguchi-save';
 export const SAVE_INTERVAL_MS = 10_000;
 export const MONEDAS_MAXIMAS = 99_999;
@@ -16,11 +16,13 @@ export interface Settings {
   debug: boolean;
   /** `null` = onboarding pendiente. */
   display: DisplayMode | null;
+  /** Porcentaje de herencia (v0.6.0). */
+  herencia?: number;
 }
 
 
 export interface SaveData {
-  schemaVersion: 5;
+  schemaVersion: 6;
   /** Mascota activa (compat v0.4). */
   pet: Pet;
   /** Colección de mascotas activas (v0.5). */
@@ -82,6 +84,7 @@ function sanitizeSettings(raw: unknown): Settings {
     speed: Math.max(0.01, Math.min(100, num(fuente.speed, 1))),
     debug: fuente.debug === true,
     display: sanitizeDisplay(fuente.display),
+    herencia: Math.max(0, Math.min(100, num(fuente.herencia, 50))),
   };
 }
 
@@ -160,6 +163,10 @@ export function sanitizePet(raw: unknown): Pet {
     especie: raw.tipo === 'gato' || raw.especie === 'gato' || raw.tipo === 'cat' || raw.especie === 'cat' ? 'gato' : 'perro',
     vinculo: Math.max(-100, Math.min(100, num(raw.vinculo, 0))),
     otroPetCerca: raw.otroPetCerca === true,
+    padres: Array.isArray(raw.padres) ? (raw.padres as string[]) : Array.isArray(raw.progenitores) ? (raw.progenitores as string[]) : [],
+    rasgos: Array.isArray(raw.rasgos) ? (raw.rasgos as string[]) : [],
+    herencia: Math.max(0, Math.min(100, num(raw.herencia, 50))),
+    progenitores: Array.isArray(raw.padres) ? (raw.padres as string[]) : Array.isArray(raw.progenitores) ? (raw.progenitores as string[]) : [],
   };
 }
 
@@ -222,6 +229,11 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
 
   // v0.4: esquema 4 → 5. Se conservan pet y cerebro; se añade colección y vínculo.
   if (version === 4) {
+    return { save: normalizeSave(sanitizeSave(data, now), now), warnings: [] };
+  }
+
+  // v0.5: esquema 5 → 6. Se conservan mascotas y cerebros; se añaden padres/rasgos.
+  if (version === 5) {
     return { save: normalizeSave(sanitizeSave(data, now), now), warnings: [] };
   }
 

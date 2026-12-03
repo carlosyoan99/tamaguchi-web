@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGame } from './store';
 import { Pet } from './ui/Pet';
 import { Stats } from './ui/Stats';
@@ -25,6 +25,7 @@ export default function App() {
   const chooseDisplay = useGame((s) => s.chooseDisplay);
   const dismissAviso = useGame((s) => s.dismissAviso);
   const pideAtencion = useGame((s) => s.pet.pideAtencion);
+  const [tab, setTab] = useState<'mascota' | 'cuidado' | 'juegos' | 'tienda' | 'cerebro' | 'memorial'>('mascota');
   const lastNotifyRef = useRef<number>(0);
 
   // Al montar, recupera el tiempo que la pestaña estuvo cerrada.
@@ -135,33 +136,47 @@ export default function App() {
         </div>
       )}
 
+      <nav className="tabs" role="tablist">
+        {(['mascota', 'cuidado', 'juegos', 'tienda', 'cerebro', 'memorial'] as const).map((t) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={tab === t}
+            className={tab === t ? 'tab active' : 'tab'}
+            onClick={() => setTab(t)}
+          >
+            {t.charAt(0).toUpperCase() + t.slice(1)}
+          </button>
+        ))}
+      </nav>
+
       <main>
-        <section className="left">
-          <Pet pet={pet} />
-          {!pet.viva && (
-            <div className="rip">
-              Tu Blob ha fallecido
-              <br />
-              <small>
-                {pet.nombre}, {Math.floor(pet.edadMinutos / 1440)} días
-                {pet.muerte === 'edad' ? ' · vejez' : ' · negligencia'}
-              </small>
-            </div>
-          )}
-        </section>
-        <section className="right">
-          {display === 'misterio' ? <Needs pet={pet} /> : <Stats pet={pet} />}
-          <Actions />
-        </section>
+        {tab === 'mascota' && (
+          <section className="left">
+            <Pet pet={pet} />
+            {!pet.viva && (
+              <div className="rip">
+                Tu Blob ha fallecido
+                <br />
+                <small>
+                  {pet.nombre}, {Math.floor(pet.edadMinutos / 1440)} días
+                  {pet.muerte === 'edad' ? ' · vejez' : ' · negligencia'}
+                </small>
+              </div>
+            )}
+          </section>
+        )}
+        {tab === 'cuidado' && (
+          <section className="right">
+            {display === 'misterio' ? <Needs pet={pet} /> : <Stats pet={pet} />}
+            <Actions />
+          </section>
+        )}
+        {tab === 'juegos' && pet.viva && <Minigames />}
+        {tab === 'tienda' && pet.viva && <Shop />}
+        {tab === 'cerebro' && <BrainPanel />}
+        {tab === 'memorial' && !pet.viva && <Memorial />}
       </main>
-
-      <BrainPanel />
-
-      {pet.viva && <Minigames />}
-
-      {pet.viva && <Shop />}
-
-      {!pet.viva && <Memorial />}
 
       {display === null && <Onboarding onChoose={chooseDisplay} />}
     </div>

@@ -6,6 +6,7 @@ import { mulberry32, randomSeed } from './ai/rng';
 import { simulate } from './game/engine';
 import { clonePet } from './game/state';
 import { createPetByType } from './game/species';
+import { breedPets, canBreed } from './game/breeding';
 import { playTogether } from './game/social';
 import { advanceTime } from './game/time';
 import { applyOwnerAction as applyOwnerActionToPet } from './actions/owner';
@@ -46,6 +47,7 @@ interface GameStore {
   activePetIndex: number;
   pet: Pet;
   vinculo: number;
+  herencia: number;
   monedas: number;
   inventario: InventoryItem[];
   decoracion: string[];
@@ -82,6 +84,8 @@ interface GameStore {
   setActivePet: (index: number) => void;
   switchPet: (index: number) => void;
   addPet: (nombre?: string, tipo?: string) => boolean;
+  breed: () => boolean;
+  setHerencia: (value: number) => void;
 }
 
 function buildSave(s: GameStore): SaveData {
@@ -102,7 +106,7 @@ function buildSave(s: GameStore): SaveData {
     lastRealTs: s.lastRealTs,
     clockRemainder: s.clockRemainder,
     seed: getBrain().seed,
-    settings: { speed: s.speed, debug: s.debug, display: s.display },
+    settings: { speed: s.speed, debug: s.debug, display: s.display, herencia: s.herencia },
     brain: getBrain().serialize(),
     brains: brains.map((b) => b.serialize()),
     cerebros: brains.map((b) => b.serialize()),
@@ -132,6 +136,7 @@ export const useGame = create<GameStore>()((set, get) => ({
   activePetIndex: loadedActiveIndex,
   pet: loadedPets[loadedActiveIndex] ?? loaded.save.pet,
   vinculo: loaded.save.vinculo ?? 0,
+  herencia: loaded.save.settings?.herencia ?? 50,
   monedas: loaded.save.monedas,
   inventario: loaded.save.inventario ?? [],
   decoracion: loaded.save.decoracion ?? [],
@@ -471,4 +476,36 @@ export const useGame = create<GameStore>()((set, get) => ({
     set({ activePetIndex: index, pet: state.pets[index] });
   },
   switchPet: (index) => get().setActivePet(index),
+
+  setHerencia: (value) => {
+    set({ herencia: Math.max(0, Math.min(100, Math.round(value))) });
+    persist(get(), true);
+  },
+
+  breed: () => {
+    const state = get();
+    if (!canBreed(state.pets)) return false;
+    if (state.pets.length >= 2) {
+      // No room for a third active pet: replace? Instead, only allow if <2? v0.6 allows reproduction but max 2 actives.
+      // We'll not add a third; instead store last offspring in memorial? For simplicity, do nothing if full.
+    }
+    const [a, b] = state.pets;
+    const brainA = state.brains[0] ?? brainInstance;
+    const brainB = state.brains[1] ?? brainInstance;
+    const result = breedPets(a, b, brainA.serialize(), brainB.serialize(), state.herencia);
+    // If there is room, add; otherwise replace second pet.
+    let pets = [...state.pets];
+    let brains = [...state.brains];
+    if (pets.length < 2) {
+      pets.push(result.pet);
+      brains.push(new Brain(result.brain));
+    } else {
+      // replace second slot with offspring
+      pets[1] = result.pet;
+      brains[1] = new Brain(result.brain);
+    }
+    set({ pets, brains, pet: pets[state.activePetIndex] ?? pets[0], vinculo: 0 });
+    persist(get(), true);
+    return true;
+  },
 }));
