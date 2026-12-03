@@ -145,7 +145,7 @@ export class Brain {
       pet.ultimaAccion === 'comer' ? 1 : 0,
       pet.ultimaAccion === 'jugar' ? 1 : 0,
       pet.ultimaAccion === 'dormir' ? 1 : 0,
-      0, // otro_pet_presente: siempre 0 hasta v0.5
+      pet.otroPetCerca ? 1 : 0, // otro pet presente (v0.5)
       pet.comidaEnPlato / 100,
       pet.aguaEnPlato / 100,
       pet.jugueteDisponible ? 1 : 0,
@@ -208,6 +208,19 @@ export class Brain {
     if (actionIdx === undefined || actionIdx < 0) return;
     this.replay.push({ state: this.encode(pet), actionIdx, weight: 1.0 });
     if (this.replay.length > REPLAY_CAPACITY) this.replay.shift();
+  }
+
+  /** Imitación entre mascotas (peso 0.3 por defecto, v0.5.0). */
+  imitatePet(pet: Pet, action: PetAction, weight = 0.3): void {
+    const actionIdx = PET_ACTIONS.indexOf(action);
+    if (actionIdx < 0) return;
+    this.replay.push({ state: this.encode(pet), actionIdx, weight });
+    if (this.replay.length > REPLAY_CAPACITY) this.replay.shift();
+  }
+
+  /** Alias en español. */
+  imitarMascota(pet: Pet, action: PetAction, weight = 0.3): void {
+    this.imitatePet(pet, action, weight);
   }
 
   /** Recompensa real: registra el resultado de una acción autónoma. */

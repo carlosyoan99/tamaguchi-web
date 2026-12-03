@@ -5,7 +5,7 @@ import { getStage } from '../game/lifecycle';
 import { createPet } from '../game/state';
 import type { CareCallType, DisplayMode, Pet, Stats, InventoryItem, MemorialEntry } from '../types';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const SAVE_KEY = 'tamaguchi-save';
 export const SAVE_INTERVAL_MS = 10_000;
 export const MONEDAS_MAXIMAS = 99_999;
@@ -20,8 +20,13 @@ export interface Settings {
 
 
 export interface SaveData {
-  schemaVersion: 4;
+  schemaVersion: 5;
+  /** Mascota activa (compat v0.4). */
   pet: Pet;
+  /** Colección de mascotas activas (v0.5). */
+  pets?: Pet[];
+  /** Alias en español. */
+  mascotas?: Pet[];
   monedas: number;
   simMinutesTotal: number;
   lastRealTs: number;
@@ -29,6 +34,16 @@ export interface SaveData {
   seed: number;
   settings: Settings;
   brain: BrainState;
+  /** Cerebro de la mascota activa (compat v0.4). */
+  brains?: BrainState[];
+  /** Alias en español. */
+  cerebros?: BrainState[];
+  /** Índice de la mascota activa (v0.5). */
+  activePet?: number;
+  /** Alias en español. */
+  mascotaActiva?: number;
+  /** Vínculo entre mascotas activas, -100…+100 (v0.5). */
+  vinculo?: number;
   /** Inventario de la tienda (v0.4.0). */
   inventario?: InventoryItem[];
   /** Decoraciones colocadas (ids) (v0.4.0). */
@@ -141,6 +156,10 @@ export function sanitizePet(raw: unknown): Pet {
     posicion: isRecord(raw.posicion)
       ? { x: Math.max(0, Math.floor(num(raw.posicion.x, 0))), y: Math.max(0, Math.floor(num(raw.posicion.y, 0))) }
       : { x: 0, y: 0 },
+    tipo: raw.tipo === 'gato' || raw.especie === 'gato' || raw.tipo === 'cat' || raw.especie === 'cat' ? 'gato' : 'perro',
+    especie: raw.tipo === 'gato' || raw.especie === 'gato' || raw.tipo === 'cat' || raw.especie === 'cat' ? 'gato' : 'perro',
+    vinculo: Math.max(-100, Math.min(100, num(raw.vinculo, 0))),
+    otroPetCerca: raw.otroPetCerca === true,
   };
 }
 
@@ -151,16 +170,25 @@ function isBrainState(raw: unknown): raw is BrainState {
 }
 
 function freshSave(now: number, seed = randomSeed()): SaveData {
+  const pet = createPet();
+  const brain = new Brain(undefined, seed).serialize();
   return {
     schemaVersion: SCHEMA_VERSION,
-    pet: createPet(),
+    pet,
+    pets: [pet],
+    mascotas: [pet],
     monedas: 0,
     simMinutesTotal: 0,
     lastRealTs: now,
     clockRemainder: 0,
     seed,
     settings: { speed: 1, debug: false, display: null },
-    brain: new Brain(undefined, seed).serialize(),
+    brain,
+    brains: [brain],
+    cerebros: [brain],
+    activePet: 0,
+    mascotaActiva: 0,
+    vinculo: 0,
     inventario: [],
     decoracion: [],
     logros: [],
@@ -192,6 +220,11 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
     return { save: sanitizeSave(data, now), warnings: [] };
   }
 
+  // v0.4: esquema 4 → 5. Se conservan pet y cerebro; se añade colección y vínculo.
+  if (version === 4) {
+    return { save: normalizeSave(sanitizeSave(data, now), now), warnings: [] };
+  }
+
   // v0.3: esquema 3 → 4. Se conservan pet y cerebro; se añaden campos de tienda/logros/memorial.
   if (version === 3) {
     const seed = num(data.seed, randomSeed());
@@ -213,7 +246,7 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
       vacacionesHasta: Math.max(0, num(data.vacacionesHasta, 0)),
       memorial: Array.isArray(data.memorial) ? (data.memorial as MemorialEntry[]) : [],
     };
-    return { save, warnings: [] };
+    return { save: normalizeSave(save, now), warnings: [] };
   }
 
   // v0.1.1 con esquema 1: se conserva todo y se añade el modo de visualización.
@@ -244,7 +277,7 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
       vacacionesHasta: 0,
       memorial: [],
     };
-    return { save, warnings: [] };
+    return { save: normalizeSave(save, now), warnings: [] };
   }
 
   // v0.2: esquema 2 → 4. Se conservan pet y cerebro; se añaden campos v0.4.
@@ -268,29 +301,38 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
       vacacionesHasta: 0,
       memorial: [],
     };
-    return { save, warnings: [] };
+    return { save: normalizeSave(save, now), warnings: [] };
   }
 
   // v0.1: sin versión, cerebro serializado plano (14 entradas).
   if (version === undefined && isRecord(data.pet) && isRecord(data.brain)) {
     const seed = randomSeed();
+    const petV01 = sanitizePet(data.pet);
+    const brainV01 = new Brain(undefined, seed).serialize();
     return {
-      save: {
+      save: normalizeSave({
         schemaVersion: SCHEMA_VERSION,
-        pet: sanitizePet(data.pet),
+        pet: petV01,
+        pets: [petV01],
+        mascotas: [petV01],
         monedas: Math.max(0, Math.min(MONEDAS_MAXIMAS, num(data.monedas, 0))),
         simMinutesTotal: Math.max(0, num(data.simMinutesTotal, 0)),
         lastRealTs: num(data.lastRealTs, now),
         clockRemainder: 0,
         seed,
         settings: { speed: 1, debug: false, display: 'numeros' },
-        brain: new Brain(undefined, seed).serialize(),
+        brain: brainV01,
+        brains: [brainV01],
+        cerebros: [brainV01],
+        activePet: 0,
+        mascotaActiva: 0,
+        vinculo: 0,
         inventario: [],
         decoracion: [],
         logros: [],
         vacacionesHasta: 0,
         memorial: [],
-      },
+      } as SaveData, now),
       warnings: [
         'Partida de v0.1 migrada: los pesos de la red (14 entradas) se descartaron por cambio de topología.',
       ],
@@ -305,23 +347,79 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
 
 function sanitizeSave(data: Record<string, unknown>, now: number): SaveData {
   const seed = num(data.seed, randomSeed());
+  const pet = sanitizePet(data.pet);
+  const brain = isBrainState(data.brain)
+    ? { ...data.brain, seed: num(data.brain.seed, seed) }
+    : new Brain(undefined, seed).serialize();
+  const petsRaw = Array.isArray(data.pets) || Array.isArray(data.mascotas)
+    ? ((data.pets ?? data.mascotas) as unknown[])
+    : null;
+  const pets = petsRaw ? petsRaw.map(sanitizePet) : [pet];
+  const brainsRaw = Array.isArray(data.brains) || Array.isArray(data.cerebros)
+    ? ((data.brains ?? data.cerebros) as unknown[])
+    : null;
+  const brains = brainsRaw
+    ? brainsRaw.filter(isBrainState).map((b) => ({ ...b, seed: num(b.seed, seed) }))
+    : [brain];
+  if (brains.length === 0) brains.push(brain);
+  if (pets.length === 0) pets.push(pet);
+  const activePet = Math.max(0, Math.min(pets.length - 1, num(data.activePet ?? data.mascotaActiva, 0)));
+  const vinculo = Math.max(-100, Math.min(100, num(data.vinculo, 0)));
   return {
     schemaVersion: SCHEMA_VERSION,
-    pet: sanitizePet(data.pet),
+    pet: pets[activePet] ?? pet,
+    pets,
+    mascotas: pets,
     monedas: Math.max(0, Math.min(MONEDAS_MAXIMAS, num(data.monedas, 0))),
     simMinutesTotal: Math.max(0, num(data.simMinutesTotal, 0)),
     lastRealTs: num(data.lastRealTs, now),
     clockRemainder: Math.max(0, num(data.clockRemainder, 0)),
     seed,
     settings: sanitizeSettings(data.settings),
-    brain: isBrainState(data.brain)
-      ? { ...data.brain, seed: num(data.brain.seed, seed) }
-      : new Brain(undefined, seed).serialize(),
+    brain: brains[activePet] ?? brain,
+    brains,
+    cerebros: brains,
+    activePet,
+    mascotaActiva: activePet,
+    vinculo,
     inventario: Array.isArray(data.inventario) ? (data.inventario as InventoryItem[]) : [],
     decoracion: Array.isArray(data.decoracion) ? (data.decoracion as string[]) : [],
     logros: Array.isArray(data.logros) ? (data.logros as string[]) : [],
     vacacionesHasta: Math.max(0, num(data.vacacionesHasta, 0)),
     memorial: Array.isArray(data.memorial) ? (data.memorial as MemorialEntry[]) : [],
+  };
+}
+
+function normalizeSave(save: SaveData, now = Date.now()): SaveData {
+  void now;
+  const seed = save.seed ?? randomSeed();
+  const pet = save.pet ?? createPet();
+  const brain = save.brain ?? new Brain(undefined, seed).serialize();
+  const petsSource = save.pets ?? save.mascotas;
+  const pets = Array.isArray(petsSource) && petsSource.length > 0 ? petsSource.map(sanitizePet) : [sanitizePet(pet)];
+  const brainsSource = save.brains ?? save.cerebros;
+  const brainsCandidate = Array.isArray(brainsSource) && brainsSource.length > 0
+    ? brainsSource.filter(isBrainState).map((b) => ({ ...b, seed: num(b.seed, seed) }))
+    : [];
+  const brains = brainsCandidate.length > 0 ? brainsCandidate : [brain];
+  if (brains.length < pets.length) {
+    while (brains.length < pets.length) brains.push(new Brain(undefined, randomSeed()).serialize());
+  }
+  const activePet = Math.max(0, Math.min(pets.length - 1, num(save.activePet ?? save.mascotaActiva, 0)));
+  const vinculo = Math.max(-100, Math.min(100, num(save.vinculo, 0)));
+  return {
+    ...save,
+    schemaVersion: SCHEMA_VERSION,
+    pet: pets[activePet] ?? pet,
+    pets,
+    mascotas: pets,
+    brain: brains[activePet] ?? brain,
+    brains,
+    cerebros: brains,
+    activePet,
+    mascotaActiva: activePet,
+    vinculo,
+    seed,
   };
 }
 

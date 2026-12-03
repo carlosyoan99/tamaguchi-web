@@ -1,6 +1,6 @@
-import type { Pet } from '../types';
+import type { Pet, PetType } from '../types';
 
-export function createPet(nombre = 'Blob'): Pet {
+export function createPet(nombre = 'Blob', tipo: PetType = 'perro'): Pet {
   return {
     nombre,
     stats: { hambre: 30, sed: 20, energia: 80, higiene: 90, felicidad: 70, salud: 100 },
@@ -31,6 +31,10 @@ export function createPet(nombre = 'Blob'): Pet {
     ultimoMinijuegoDia: 0,
     ubicacion: 'casa',
     posicion: { x: 0, y: 0 },
+    tipo,
+    especie: tipo,
+    vinculo: 0,
+    otroPetCerca: false,
   };
 }
 
@@ -42,5 +46,9 @@ export function clonePet(pet: Pet): Pet {
     llamadaActiva: pet.llamadaActiva ? { ...pet.llamadaActiva } : null,
     diario: pet.diario.map((e) => ({ ...e })),
     posicion: { ...pet.posicion },
+    tipo: pet.tipo,
+    especie: pet.especie,
+    vinculo: pet.vinculo,
+    otroPetCerca: pet.otroPetCerca,
   };
 }

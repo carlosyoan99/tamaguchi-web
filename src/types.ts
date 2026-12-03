@@ -26,6 +26,11 @@ export type OwnerAction = (typeof OWNER_ACTIONS)[number];
 
 export type LifeStage = 'bebe' | 'joven' | 'adulto' | 'anciano' | 'muerto';
 
+/** Tipo de mascota (v0.5.0). */
+export type PetType = 'perro' | 'gato';
+/** Alias en español. */
+export type TipoMascota = PetType;
+
 /** Item del inventario con durabilidad (v0.4.0). */
 export interface InventoryItem {
   id: string;
@@ -120,6 +125,14 @@ export interface Pet {
   ubicacion: string;
   /** Posición en el grid (v0.4.0). */
   posicion: { x: number; y: number };
+  /** Tipo/especie de la mascota (v0.5.0). */
+  tipo: PetType;
+  /** Alias en español. */
+  especie: PetType;
+  /** Vínculo con la otra mascota activa, -100…+100 (v0.5.0). */
+  vinculo: number;
+  /** ¿Hay otra mascota cerca? (input vector). */
+  otroPetCerca: boolean;
   /** Día simulado del último minijuego. */
   ultimoMinijuegoDia: number;
 }
