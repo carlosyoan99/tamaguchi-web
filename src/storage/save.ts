@@ -3,7 +3,7 @@ import { INPUT_SIZE } from '../ai/brain';
 import { randomSeed } from '../ai/rng';
 import { getStage } from '../game/lifecycle';
 import { createPet } from '../game/state';
-import type { DisplayMode, Pet, Stats } from '../types';
+import type { CareCallType, DisplayMode, Pet, Stats } from '../types';
 
 export const SCHEMA_VERSION = 2;
 export const SAVE_KEY = 'tamaguchi-save';
@@ -92,6 +92,38 @@ export function sanitizePet(raw: unknown): Pet {
     minSaludCritica: Math.max(0, num(raw.minSaludCritica, 0)),
     muerte: raw.muerte === 'edad' || raw.muerte === 'negligencia' ? raw.muerte : null,
     epsilon: num(raw.epsilon, 0.3),
+    luzEncendida: raw.luzEncendida !== false,
+    popo: clamp(num(raw.popo, 0)),
+    peso: Math.max(0, Math.min(100, num(raw.peso, 50))),
+    enfermo: raw.enfermo === true,
+    llamadaActiva: isRecord(raw.llamadaActiva)
+      ? {
+          tipo: ['hambre', 'sed', 'popo', 'sueno', 'enfermedad'].includes(
+            String(raw.llamadaActiva.tipo),
+          )
+            ? (raw.llamadaActiva.tipo as CareCallType)
+            : 'hambre',
+          expiraMinutos: Math.max(0, num(raw.llamadaActiva.expiraMinutos, 0)),
+        }
+      : null,
+    careMistakes: Math.max(0, Math.floor(num(raw.careMistakes, 0))),
+    disciplina: Math.max(0, Math.min(100, num(raw.disciplina, 50))),
+    snacksHoy: Math.max(0, Math.floor(num(raw.snacksHoy, 0))),
+    ultimoCuidadoMinutos: Math.max(0, num(raw.ultimoCuidadoMinutos, 0)),
+    diario: Array.isArray(raw.diario)
+      ? (raw.diario as unknown[])
+          .filter(isRecord)
+          .map((e) => ({
+            plantilla: typeof e.plantilla === 'string' ? e.plantilla : '',
+            edadMinutos: Math.max(0, num(e.edadMinutos, 0)),
+          }))
+          .slice(-20)
+      : [],
+    estadoAnimo: (['idle', 'feliz', 'triste', 'durmiendo', 'enfermo', 'muerto'].includes(
+      String(raw.estadoAnimo),
+    )
+      ? (raw.estadoAnimo as Pet['estadoAnimo'])
+      : 'idle'),
   };
 }
 

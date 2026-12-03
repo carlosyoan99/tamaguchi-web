@@ -199,7 +199,7 @@ export class Brain {
   /** Observa al dueño → imitación supervisada (peso 1.0). */
   imitate(pet: Pet, action: OwnerAction): void {
     const actionIdx = OWNER_TO_PET[action];
-    if (actionIdx === undefined) return;
+    if (actionIdx === undefined || actionIdx < 0) return;
     this.replay.push({ state: this.encode(pet), actionIdx, weight: 1.0 });
     if (this.replay.length > REPLAY_CAPACITY) this.replay.shift();
   }
@@ -361,4 +361,9 @@ export const OWNER_TO_PET: Record<OwnerAction, number> = {
   limpiar: PET_ACTIONS.indexOf('limpiarse'),
   jugar_con: PET_ACTIONS.indexOf('jugar'),
   acariciar: PET_ACTIONS.indexOf('buscar_dueno'),
+  dar_snack: -1,
+  reprender: -1,
+  encender_luz: -1,
+  apagar_luz: -1,
+  responder_llamada: -1,
 };

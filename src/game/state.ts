@@ -16,10 +16,26 @@ export function createPet(nombre = 'Blob'): Pet {
     minSaludCritica: 0,
     muerte: null,
     epsilon: 0.3,
+    luzEncendida: true,
+    popo: 0,
+    peso: 50,
+    enfermo: false,
+    llamadaActiva: null,
+    careMistakes: 0,
+    disciplina: 50,
+    snacksHoy: 0,
+    ultimoCuidadoMinutos: 0,
+    diario: [],
+    estadoAnimo: 'idle',
   };
 }
 
 /** Copia profunda de lo mutable: el motor simula sobre una copia. */
 export function clonePet(pet: Pet): Pet {
-  return { ...pet, stats: { ...pet.stats } };
+  return {
+    ...pet,
+    stats: { ...pet.stats },
+    llamadaActiva: pet.llamadaActiva ? { ...pet.llamadaActiva } : null,
+    diario: pet.diario.map((e) => ({ ...e })),
+  };
 }

@@ -17,6 +17,7 @@ export function applyPetAction(pet: Pet, action: PetAction): boolean {
       if (pet.comidaEnPlato >= COMIDA_POR_COMER) {
         pet.comidaEnPlato -= COMIDA_POR_COMER;
         pet.stats.hambre = Math.max(0, pet.stats.hambre - 25);
+        pet.popo = Math.min(100, pet.popo + 2);
         efectiva = true;
       }
       break;
@@ -33,6 +34,7 @@ export function applyPetAction(pet: Pet, action: PetAction): boolean {
       break;
     case 'limpiarse':
       pet.stats.higiene = Math.min(100, pet.stats.higiene + 20);
+      pet.popo = Math.max(0, pet.popo - 30);
       efectiva = true;
       break;
     case 'jugar':

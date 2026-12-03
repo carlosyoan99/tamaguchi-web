@@ -16,6 +16,11 @@ export const OWNER_ACTIONS = [
   'limpiar',
   'acariciar',
   'dormir_pet',
+  'dar_snack',
+  'reprender',
+  'encender_luz',
+  'apagar_luz',
+  'responder_llamada',
 ] as const;
 export type OwnerAction = (typeof OWNER_ACTIONS)[number];
 
@@ -24,7 +29,18 @@ export type LifeStage = 'bebe' | 'joven' | 'adulto' | 'anciano' | 'muerto';
 export type DeathCause = 'edad' | 'negligencia';
 
 /** Cómo quiere el jugador ver el estado de la mascota. */
+import type { Mood } from './game/mood';
+
 export type DisplayMode = 'numeros' | 'misterio';
+
+/** Tipo de llamada de cuidado que el pet puede emitir. */
+export type CareCallType = 'hambre' | 'sed' | 'popo' | 'sueno' | 'enfermedad';
+
+/** Una entrada del diario vago (plantilla, sin horas). */
+export interface DiaryEntry {
+  plantilla: string;
+  edadMinutos: number;
+}
 
 export interface Stats {
   hambre: number; // 0-100, sube = peor
@@ -55,6 +71,28 @@ export interface Pet {
   muerte: DeathCause | null;
   /** Exploración restante de la política (ε-greedy). */
   epsilon: number;
+  /** Luz del hábitat encendida. */
+  luzEncendida: boolean;
+  /** Acumulación de popó (0-100). */
+  popo: number;
+  /** Peso del pet (0-100, 50 ideal). */
+  peso: number;
+  /** Enfermo. */
+  enfermo: boolean;
+  /** Llamada de cuidado activa, si la hay. */
+  llamadaActiva: { tipo: CareCallType; expiraMinutos: number } | null;
+  /** Errores de cuidado acumulados. */
+  careMistakes: number;
+  /** Disciplina (0-100). */
+  disciplina: number;
+  /** Snacks dados hoy. */
+  snacksHoy: number;
+  /** Minuto simulado del último cuidado real. */
+  ultimoCuidadoMinutos: number;
+  /** Diario vago (plantillas). */
+  diario: DiaryEntry[];
+  /** Estado de ánimo para sprite. */
+  estadoAnimo: Mood;
 }
 
 export interface Decision {
@@ -68,5 +106,5 @@ export interface Decision {
 export interface OwnerActionResult {
   ok: boolean;
   monedas: number;
-  reason?: 'muerto' | 'sin_comida' | 'sin_agua';
+  reason?: 'muerto' | 'sin_comida' | 'sin_agua' | 'sin_llamada';
 }

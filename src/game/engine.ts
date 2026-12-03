@@ -1,6 +1,7 @@
 import type { DeathCause, Pet, PetAction } from '../types';
 import type { Rng } from '../ai/rng';
 import { applyPetAction } from '../actions/pet';
+import { applyCareMinute } from './care';
 import { applyDecay } from './stats';
 import {
   checkDeath,
@@ -59,7 +60,7 @@ export function simulate(
     const diaAntes = Math.floor(pet.edadMinutos / MINUTES_PER_DAY);
     pet.edadMinutos += 1;
     pet.stage = getStage(pet.edadMinutos);
-    pet.epsilon = epsilonForAge(pet.edadMinutos);
+    pet.epsilon = Math.min(0.9, epsilonForAge(pet.edadMinutos) + pet.careMistakes * 0.02);
     const diaDespues = Math.floor(pet.edadMinutos / MINUTES_PER_DAY);
 
     if (pet.durmiendo) {
@@ -70,6 +71,7 @@ export function simulate(
       applyDecay(pet, 1, { offlineProtection: opts.offlineProtection });
       applyPetAction(pet, agent.decide(pet));
     }
+    applyCareMinute(pet, opts.offlineProtection);
 
     countCriticalMinute(pet);
     agent.afterStep();

@@ -231,3 +231,12 @@ npm run lint      # oxlint
 
 Pistas ambientales, diario vago, sprites pixel art y peticiones del pet. Ver el
 documento de fases para los criterios de salida.
+
+## 12. v0.2.0 — sistemas clásicos
+
+- `src/game/care.ts`: popó, peso, enfermedad, circadiano, care calls, diario.
+- `src/actions/owner.ts`: snacks, reprender, luz, responder llamada.
+- `src/actions/pet.ts`: comer +popó, limpiarse -popó.
+- `Pet` ampliado con luz, popó, peso, enfermedad, llamadaActiva, careMistakes,
+  disciplina, snacksHoy, diario, estadoAnimo.
+- Guardado v2 ampliado con los nuevos campos y migración.

@@ -2,6 +2,25 @@
 
 Formato basado en Keep a Changelog. Versionado SemVer con pre-releases `0.x.y`.
 
+## [0.2.0] — 2026-12-03
+
+Sistemas clásicos de cuidado y pistas ambientales.
+
+### Añadido
+
+- Popó, luz on/off, enfermedad, snacks, peso y disciplina.
+- Care mistakes y llamadas de cuidado con ventana de 15 min.
+- Rutina circadiana y siestas por tipo.
+- Pistas ambientales (plato, popó, llamadas) y diario vago por plantillas.
+- Peticiones del pet con icono y `aria-label`.
+- 6 estados de ánimo para el sprite (CSS).
+- Accesibilidad base: `prefers-reduced-motion`.
+
+### Cambiado
+
+- El instinto ahora cubre popó y enfermedad.
+- La simulación aplica cuidado clásico por minuto.
+
 ## [0.1.1] — 2026-12-03
 
 Estabilización: correcciones de la auditoría sobre v0.1.0 y base de pruebas.

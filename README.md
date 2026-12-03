@@ -4,7 +4,7 @@ Mascota virtual en pixel art con una red neuronal pequeña que vive en el
 navegador y aprende hábitos de ti. El Blob sigue vivo entre visitas: si cierras
 la pestaña, al volver ha pasado el tiempo.
 
-Estado actual: **v0.1.1** (estabilización de la demo). El plan de fases hasta
+Estado actual: **v0.2.0** (sistemas clásicos de cuidado). El plan de fases hasta
 1.0 está en la documentación del proyecto.
 
 ## Stack

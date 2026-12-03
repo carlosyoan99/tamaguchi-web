@@ -29,6 +29,12 @@ export function Needs({ pet }: Props) {
           <Icon name="pet" size={14} /> Te está buscando
         </p>
       )}
+      {pet.llamadaActiva && (
+        <p className="needs-attention">
+          <Icon name="heart" size={14} /> Llamada: {pet.llamadaActiva.tipo} (quedan{' '}
+          {Math.max(0, pet.llamadaActiva.expiraMinutos - pet.edadMinutos)} min)
+        </p>
+      )}
       {needs.length > 0 ? (
         <ul className="needs-list">
           {needs.map((n) => (
