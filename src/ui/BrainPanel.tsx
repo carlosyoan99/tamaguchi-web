@@ -208,6 +208,20 @@ export function BrainPanel() {
             ))}
           </div>
 
+          <div className="loss-curve">
+            <p className="brain-subtitle">Curva de pérdida (últimos {brain.lossHistory.length})</p>
+            <svg viewBox="0 0 100 40" width="100%" height="60" role="img" aria-label="Curva de pérdida">
+              <polyline
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                points={brain.lossHistory
+                  .map((v, i, a) => `${(i / Math.max(1, a.length - 1)) * 100},${40 - Math.min(1, v / 3) * 40}`)
+                  .join(' ')}
+              />
+            </svg>
+          </div>
+
           {debug && (
             <p className="raw-state">
               Estado (16): [{estadoActual.map((x) => x.toFixed(2)).join(', ')}]

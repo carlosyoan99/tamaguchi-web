@@ -90,7 +90,7 @@ export class NeuralNet {
       v > 0 ? this.w2.reduce((s, row, i) => s + dH2[i] * row[j], 0) : 0,
     );
 
-    const step = weight * lr;
+    const step = Math.max(-1, Math.min(1, weight)) * lr;
     for (let i = 0; i < this.outputSize; i++) {
       for (let j = 0; j < this.hidden2; j++) this.w3[i][j] -= step * dy[i] * h2[j];
       this.b3[i] -= step * dy[i];
@@ -104,7 +104,19 @@ export class NeuralNet {
       this.b1[i] -= step * dH1[i];
     }
 
+    // Clipping anti-explosión: acota los pesos tras cada paso.
+    this.clampWeights(5);
     return -Math.log(Math.max(probs[target], 1e-12));
+  }
+
+  clampWeights(limit: number): void {
+    const clamp = (v: number) => Math.max(-limit, Math.min(limit, v));
+    this.w1 = this.w1.map((row) => row.map(clamp));
+    this.b1 = this.b1.map(clamp);
+    this.w2 = this.w2.map((row) => row.map(clamp));
+    this.b2 = this.b2.map(clamp);
+    this.w3 = this.w3.map((row) => row.map(clamp));
+    this.b3 = this.b3.map(clamp);
   }
 
   hasFiniteWeights(): boolean {

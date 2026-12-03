@@ -7,7 +7,7 @@ Fuente de verdad de cada versión: `docs/versions/x.y.z.md`.
 | v0.1.0      | Esqueleto                       | Cerrada       | [0.1.0.md](./versions/0.1.0.md)   |
 | v0.1.1      | Correcciones + laboratorio      | En desarrollo | [0.1.1.md](./versions/0.1.1.md)   |
 | v0.2.0      | Vida clásica y caja negra       | Cerrada (0.2.1) | [0.2.0.md](./versions/0.2.0.md)   |
-| v0.3.0      | Recompensa real, minijuegos, PWA | Planificada  | [0.3.0.md](./versions/0.3.0.md)   |
+| v0.3.0      | Recompensa real, minijuegos, PWA | Cerrada | [0.3.0.md](./versions/0.3.0.md)   |
 | v0.4.0      | Tienda, decoración, logros, Dexie | Planificada | [0.4.0.md](./versions/0.4.0.md)   |
 | v0.5.0      | Segunda mascota y vínculo       | Planificada   | [0.5.0.md](./versions/0.5.0.md)   |
 | v0.6.0      | Crianza y herencia              | Planificada   | [0.6.0.md](./versions/0.6.0.md)   |

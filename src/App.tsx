@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useGame } from './store';
 import { Pet } from './ui/Pet';
 import { Stats } from './ui/Stats';
@@ -7,6 +7,7 @@ import { Needs } from './ui/Needs';
 import { Onboarding } from './ui/Onboarding';
 import { BrainPanel } from './ui/BrainPanel';
 import { Memorial } from './ui/Memorial';
+import { Minigames } from './ui/Minigames';
 import { Icon } from './ui/Icon';
 import { playBeep } from './game/sound';
 import './App.css';
@@ -23,6 +24,7 @@ export default function App() {
   const chooseDisplay = useGame((s) => s.chooseDisplay);
   const dismissAviso = useGame((s) => s.dismissAviso);
   const pideAtencion = useGame((s) => s.pet.pideAtencion);
+  const lastNotifyRef = useRef<number>(0);
 
   // Al montar, recupera el tiempo que la pestaña estuvo cerrada.
   useEffect(() => {
@@ -33,6 +35,21 @@ export default function App() {
   // Sonido base al pedir atención.
   useEffect(() => {
     if (pideAtencion) playBeep();
+  }, [pideAtencion]);
+
+  // Avisos locales opt-in con throttle (10 min).
+  useEffect(() => {
+    if (!pideAtencion) return;
+    if (typeof Notification === 'undefined') return;
+    if (Notification.permission !== 'granted') return;
+    const now = Date.now();
+    if (now - lastNotifyRef.current < 10 * 60 * 1000) return;
+    lastNotifyRef.current = now;
+    try {
+      new Notification('Tu mascota te necesita', { body: 'Revisa hambre, sed o higiene.' });
+    } catch {
+      /* ignore */
+    }
   }, [pideAtencion]);
 
   // Reloj: el tick no asume 1 s, mide el tiempo real transcurrido (F-01).
@@ -90,6 +107,17 @@ export default function App() {
               )}
             </button>
           )}
+          <button
+            className="mode-toggle"
+            onClick={() => {
+              if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                Notification.requestPermission().catch(() => {});
+              }
+            }}
+            aria-label="Activar avisos"
+          >
+            Avisos
+          </button>
           <div className="coins">
             <Icon name="coin" size={14} />
             {monedas}
@@ -127,6 +155,8 @@ export default function App() {
       </main>
 
       <BrainPanel />
+
+      {pet.viva && <Minigames />}
 
       {!pet.viva && <Memorial />}
 

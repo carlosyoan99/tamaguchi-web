@@ -93,6 +93,10 @@ export interface Pet {
   diario: DiaryEntry[];
   /** Estado de ánimo para sprite. */
   estadoAnimo: Mood;
+  /** Minijuegos jugados hoy (tope diario). */
+  minijuegosHoy: number;
+  /** Día simulado del último minijuego. */
+  ultimoMinijuegoDia: number;
 }
 
 export interface Decision {

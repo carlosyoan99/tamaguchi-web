@@ -11,7 +11,7 @@ export const OUTPUT_SIZE = PET_ACTIONS.length;
 export const TICKS_PER_TRAIN = 60;
 export const REPLAY_CAPACITY = 500;
 export const LOSS_HISTORY_CAPACITY = 100;
-const LEARNING_RATE = 0.01;
+const LEARNING_RATE = 0.05;
 const METRICS_SAMPLE = 64;
 
 export interface Experience {
@@ -36,6 +36,8 @@ export interface BrainState {
   decisionCounts?: DecisionCounts;
   /** Media de pérdida de los últimos entrenamientos (máx. 100). */
   lossHistory?: number[];
+  /** Checkpoint anti-NaN: mejores pesos conocidos. */
+  checkpoint?: SerializedNet | null;
 }
 
 export interface BrainMetrics {
@@ -98,6 +100,8 @@ export class Brain {
   trainCount: number;
   decisionCounts: DecisionCounts;
   lossHistory: number[];
+  checkpoint: SerializedNet | null;
+  bestLoss: number | null;
   lastDecision: Decision | null = null;
   lastLatencyMs: number | null = null;
   latencyAvgMs: number | null = null;
@@ -116,6 +120,8 @@ export class Brain {
     this.trainCount = state?.trainCount ?? 0;
     this.decisionCounts = state?.decisionCounts ?? emptyCounts();
     this.lossHistory = state?.lossHistory?.slice(-LOSS_HISTORY_CAPACITY) ?? [];
+    this.checkpoint = state?.checkpoint ?? null;
+    this.bestLoss = null;
   }
 
   /**
@@ -204,6 +210,27 @@ export class Brain {
     if (this.replay.length > REPLAY_CAPACITY) this.replay.shift();
   }
 
+  /** Recompensa real: registra el resultado de una acción autónoma. */
+  reward(prev: Pet, action: PetAction, effective: boolean): void {
+    const idx = PET_ACTIONS.indexOf(action);
+    if (idx < 0) return;
+    const r = effective ? 0.1 : 0.0;
+    if (r === 0) return;
+    this.replay.push({ state: this.encode(prev), actionIdx: idx, weight: r });
+    if (this.replay.length > REPLAY_CAPACITY) this.replay.shift();
+  }
+
+  /** Restaura el checkpoint anti-NaN si existe. */
+  restoreCheckpoint(): boolean {
+    if (!this.checkpoint) return false;
+    try {
+      this.net = NeuralNet.deserialize(this.checkpoint, this.rng);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Un paso del bucle: cuenta ticks y entrena cada hora simulada (F-04). */
   afterStep(): void {
     this.ticksDesdeEntreno += 1;
@@ -216,14 +243,31 @@ export class Brain {
   /** SGD sobre una muestra del replay buffer. */
   train(batchSize = 32): boolean {
     if (this.replay.length < 8) return false;
+    // Checkpoint anti-NaN: guardamos los pesos antes de entrenar.
+    const checkpointPrevio = this.net.serialize();
     let perdida = 0;
     for (let k = 0; k < batchSize; k++) {
       const exp = this.replay[Math.floor(this.rng() * this.replay.length)];
       perdida += this.net.trainStep(exp.state, exp.actionIdx, exp.weight, this.lr);
     }
+    const media = perdida / batchSize;
+    if (!Number.isFinite(media) || !this.net.hasFiniteWeights()) {
+      // Revertir al checkpoint anterior.
+      try {
+        this.net = NeuralNet.deserialize(checkpointPrevio, this.rng);
+      } catch {
+        /* mantener */
+      }
+      return false;
+    }
     this.trainCount += 1;
-    this.lossHistory.push(perdida / batchSize);
+    this.lossHistory.push(media);
     if (this.lossHistory.length > LOSS_HISTORY_CAPACITY) this.lossHistory.shift();
+    // Actualizar checkpoint si es el mejor.
+    if (this.bestLoss === null || media < this.bestLoss) {
+      this.bestLoss = media;
+      this.checkpoint = this.net.serialize();
+    }
     return true;
   }
 
@@ -338,6 +382,7 @@ export class Brain {
       trainCount: this.trainCount,
       decisionCounts: { ...this.decisionCounts },
       lossHistory: this.lossHistory,
+      checkpoint: this.checkpoint,
     };
   }
 

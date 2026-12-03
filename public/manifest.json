@@ -1,0 +1,12 @@
+{
+  "name": "Tamaguchi Web",
+  "short_name": "Tamaguchi",
+  "description": "Mascota virtual con red neuronal propia.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1a1a2e",
+  "theme_color": "#7c6af7",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

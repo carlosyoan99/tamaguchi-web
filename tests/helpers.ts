@@ -35,6 +35,10 @@ export class CaredAgent implements SimulationAgent {
     return this.inner.decide(pet);
   }
 
+  reward(prev: Pet, action: PetAction, effective: boolean): void {
+    this.inner.reward?.(prev, action, effective);
+  }
+
   afterStep(): void {
     this.inner.afterStep();
   }

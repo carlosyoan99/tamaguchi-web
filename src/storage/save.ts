@@ -5,7 +5,7 @@ import { getStage } from '../game/lifecycle';
 import { createPet } from '../game/state';
 import type { CareCallType, DisplayMode, Pet, Stats } from '../types';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const SAVE_KEY = 'tamaguchi-save';
 export const SAVE_INTERVAL_MS = 10_000;
 export const MONEDAS_MAXIMAS = 99_999;
@@ -19,7 +19,7 @@ export interface Settings {
 }
 
 export interface SaveData {
-  schemaVersion: 2;
+  schemaVersion: 3;
   pet: Pet;
   monedas: number;
   simMinutesTotal: number;
@@ -124,6 +124,8 @@ export function sanitizePet(raw: unknown): Pet {
     )
       ? (raw.estadoAnimo as Pet['estadoAnimo'])
       : 'idle'),
+    minijuegosHoy: Math.max(0, Math.floor(num(raw.minijuegosHoy, 0))),
+    ultimoMinijuegoDia: Math.max(0, Math.floor(num(raw.ultimoMinijuegoDia, 0))),
   };
 }
 
@@ -190,6 +192,25 @@ export function migrate(raw: unknown, now = Date.now()): LoadResult {
         // Un jugador de v1 ya vio los números: no se le interrumpe con onboarding.
         display: 'numeros',
       },
+      brain: isBrainState(data.brain)
+        ? { ...data.brain, seed: num(data.brain.seed, seed) }
+        : new Brain(undefined, seed).serialize(),
+    };
+    return { save, warnings: [] };
+  }
+
+  // v0.2: esquema 2 → 3. Se conservan pet y cerebro; se añaden campos de minijuegos.
+  if (version === 2) {
+    const seed = num(data.seed, randomSeed());
+    const save: SaveData = {
+      schemaVersion: SCHEMA_VERSION,
+      pet: sanitizePet(data.pet),
+      monedas: Math.max(0, Math.min(MONEDAS_MAXIMAS, num(data.monedas, 0))),
+      simMinutesTotal: Math.max(0, num(data.simMinutesTotal, 0)),
+      lastRealTs: num(data.lastRealTs, now),
+      clockRemainder: Math.max(0, num(data.clockRemainder, 0)),
+      seed,
+      settings: sanitizeSettings(data.settings),
       brain: isBrainState(data.brain)
         ? { ...data.brain, seed: num(data.brain.seed, seed) }
         : new Brain(undefined, seed).serialize(),

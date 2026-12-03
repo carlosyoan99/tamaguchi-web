@@ -27,6 +27,8 @@ export function createPet(nombre = 'Blob'): Pet {
     ultimoCuidadoMinutos: 0,
     diario: [],
     estadoAnimo: 'idle',
+    minijuegosHoy: 0,
+    ultimoMinijuegoDia: 0,
   };
 }
 

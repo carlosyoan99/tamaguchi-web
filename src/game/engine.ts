@@ -2,6 +2,7 @@ import type { DeathCause, Pet, PetAction } from '../types';
 import type { Rng } from '../ai/rng';
 import { applyPetAction } from '../actions/pet';
 import { applyCareMinute } from './care';
+import { clonePet } from './state';
 import { applyDecay } from './stats';
 import {
   checkDeath,
@@ -21,6 +22,8 @@ export const MAX_SIM_MINUTES = 72 * 60;
 
 export interface SimulationAgent {
   decide(pet: Pet): PetAction;
+  /** Recompensa real por el resultado de una acción (opcional). */
+  reward?(prev: Pet, action: PetAction, effective: boolean): void;
   /** Se llama una vez por minuto simulado (cuenta ticks, entrena…). */
   afterStep(): void;
   readonly trainCount: number;
@@ -69,7 +72,10 @@ export function simulate(
       if (pet.stats.energia >= WAKE_ENERGY) pet.durmiendo = false;
     } else {
       applyDecay(pet, 1, { offlineProtection: opts.offlineProtection });
-      applyPetAction(pet, agent.decide(pet));
+      const accion = agent.decide(pet);
+      const antes = clonePet(pet);
+      const efectiva = applyPetAction(pet, accion);
+      agent.reward?.(antes, accion, efectiva);
     }
     applyCareMinute(pet, opts.rng, opts.offlineProtection);
 
