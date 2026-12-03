@@ -1,25 +1,35 @@
 import { useGame } from '../store';
-import type { OwnerAction } from '../types';
+import { Icon, type IconName } from './Icon';
 
-const ACTIONS: { key: OwnerAction; label: string }[] = [
-  { key: 'alimentar', label: '🍖 Alimentar' },
-  { key: 'dar_agua', label: '💧 Dar agua' },
-  { key: 'jugar_con', label: '🎾 Jugar' },
-  { key: 'limpiar', label: '🧼 Limpiar' },
-  { key: 'acariciar', label: '🤚 Acariciar' },
-  { key: 'dormir_pet', label: '🌙 Dormir' },
+interface Action {
+  key: 'alimentar' | 'dar_agua' | 'jugar_con' | 'limpiar' | 'acariciar' | 'dormir_pet';
+  label: string;
+  icon: IconName;
+}
+
+const ACTIONS: Action[] = [
+  { key: 'alimentar', label: 'Alimentar', icon: 'food' },
+  { key: 'dar_agua', label: 'Dar agua', icon: 'water' },
+  { key: 'jugar_con', label: 'Jugar', icon: 'play' },
+  { key: 'limpiar', label: 'Limpiar', icon: 'hygiene' },
+  { key: 'acariciar', label: 'Acariciar', icon: 'pet' },
+  { key: 'dormir_pet', label: 'Dormir', icon: 'moon' },
 ];
 
 export function Actions() {
   const apply = useGame((s) => s.applyOwnerAction);
+  const pet = useGame((s) => s.pet);
   const dead = useGame((s) => !s.pet.viva);
+
   return (
     <div className="actions">
       {ACTIONS.map((a) => (
-        <button key={a.key} disabled={dead} onClick={() => apply(a.key)}>
-          {a.label}
+        <button key={a.key} disabled={dead} onClick={() => apply(a.key)} title={a.label}>
+          <Icon name={a.icon} size={14} />
+          <span>{a.label}</span>
         </button>
       ))}
+      {pet.durmiendo && <p className="sleeping">Tu Blob está durmiendo…</p>}
     </div>
   );
 }

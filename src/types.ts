@@ -21,6 +21,11 @@ export type OwnerAction = (typeof OWNER_ACTIONS)[number];
 
 export type LifeStage = 'bebe' | 'joven' | 'adulto' | 'anciano' | 'muerto';
 
+export type DeathCause = 'edad' | 'negligencia';
+
+/** Cómo quiere el jugador ver el estado de la mascota. */
+export type DisplayMode = 'numeros' | 'misterio';
+
 export interface Stats {
   hambre: number; // 0-100, sube = peor
   sed: number;
@@ -38,8 +43,17 @@ export interface Pet {
   viva: boolean;
   comidaEnPlato: number; // 0-100
   aguaEnPlato: number;
+  jugueteDisponible: boolean;
   ultimaAccion: PetAction | 'none';
-  // neuro
+  /** Estado de sueño explícito (no derivado de la energía). */
+  durmiendo: boolean;
+  /** El pet ha pedido atención al dueño y sigue esperando. */
+  pideAtencion: boolean;
+  /** Minutos simulados seguidos con salud por debajo del umbral crítico. */
+  minSaludCritica: number;
+  /** Causa de muerte, si la hubo. */
+  muerte: DeathCause | null;
+  /** Exploración restante de la política (ε-greedy). */
   epsilon: number;
 }
 
@@ -49,4 +63,10 @@ export interface Decision {
   probs: number[];
   state: number[];
   timestamp: number;
+}
+
+export interface OwnerActionResult {
+  ok: boolean;
+  monedas: number;
+  reason?: 'muerto' | 'sin_comida' | 'sin_agua';
 }

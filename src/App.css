@@ -163,3 +163,407 @@ button:disabled {
 .coins {
   font-size: 1.1em;
 }
+
+.aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #2f2a14;
+  border: 1px solid #6b5b1f;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.aviso button {
+  padding: 2px 8px;
+  background: transparent;
+  border: none;
+  font-size: 14px;
+}
+
+.dbg-state {
+  font-size: 11px;
+  opacity: 0.8;
+  word-break: break-all;
+}
+
+/* Panel del cerebro, onboarding y modo misterio (v0.1.1) */
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mode-toggle {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+.brain {
+  margin-top: 16px;
+  padding: 14px;
+  background: #141428;
+  border: 1px solid #333355;
+  border-radius: 8px;
+}
+.brain-head h2 {
+  margin: 0;
+  font-size: 1.1em;
+}
+.brain-head p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.tab {
+  padding: 6px 10px;
+  font-size: 12px;
+  background: #232340;
+  border-color: #3a3a5a;
+}
+.tab.active {
+  background: #4a4a7a;
+  border-color: #8a8ac0;
+}
+.tab-panel {
+  font-size: 12px;
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: #1e1e36;
+  border: 1px solid #2f2f50;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.metric span {
+  opacity: 0.7;
+}
+.metric strong {
+  font-size: 14px;
+}
+.metric .ok {
+  color: #7ed87e;
+}
+.metric .bad {
+  color: #d9534f;
+}
+.brain-output {
+  margin-top: 14px;
+}
+.brain-subtitle {
+  font-size: 12px;
+  opacity: 0.85;
+}
+.prob-row {
+  display: grid;
+  grid-template-columns: 95px 1fr 55px;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.fill.alt {
+  background: #6a8ac7;
+}
+
+.habits {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.habit {
+  padding: 8px;
+  background: #1e1e36;
+  border: 1px solid #2f2f50;
+  border-radius: 6px;
+}
+.habit-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.habit-context {
+  opacity: 0.75;
+}
+.habit-bar {
+  height: 6px;
+  margin: 6px 0;
+  background: #2a2a44;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.habit-fill {
+  height: 100%;
+  background: #5cb85c;
+}
+.habit-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  opacity: 0.7;
+}
+.empty {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.lab-block {
+  margin-bottom: 14px;
+}
+.lab-block h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.lab-note {
+  margin: 0 0 8px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+.lab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.lab-row button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.chip {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.chip.active {
+  background: #4a4a7a;
+  border-color: #8a8ac0;
+}
+button.danger {
+  border-color: #7a3a3a;
+  color: #f0b0b0;
+}
+.lab-result {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.lab-result.ok {
+  color: #7ed87e;
+}
+.lab-result.bad {
+  color: #e08080;
+}
+.ab-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.ab-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+}
+.ab-title small {
+  font-weight: normal;
+  opacity: 0.6;
+}
+.raw-state {
+  font-family: monospace;
+  font-size: 11px;
+  opacity: 0.7;
+  word-break: break-all;
+}
+
+.needs {
+  padding: 4px 0;
+}
+.needs-title {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.needs-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.need-chip {
+  padding: 6px 10px;
+  background: #2a2a44;
+  border: 1px solid #44445f;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.needs-attention {
+  margin: 0 0 8px;
+  color: #ffd479;
+  font-size: 13px;
+}
+.needs-ok {
+  margin: 0 0 8px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.needs-hint {
+  margin-top: 12px;
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+.onboarding {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(5, 5, 15, 0.82);
+}
+.onboarding-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 20px;
+  background: #1a1a2e;
+  border: 1px solid #3a3a5a;
+  border-radius: 10px;
+}
+.onboarding-kicker {
+  margin: 0 0 6px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.onboarding-card h2 {
+  margin: 0 0 8px;
+  font-size: 1.15em;
+}
+.onboarding-text {
+  margin: 0 0 14px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.onboarding-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.onboarding-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  text-align: left;
+}
+.onboarding-emoji {
+  font-size: 20px;
+}
+.onboarding-option strong {
+  display: block;
+  font-size: 13px;
+}
+.onboarding-option small {
+  display: block;
+  font-size: 11px;
+  font-weight: normal;
+  opacity: 0.7;
+}
+.onboarding-foot {
+  margin: 12px 0 0;
+  font-size: 11px;
+  opacity: 0.6;
+}
+
+@media (max-width: 560px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+  .ab-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Acciones con icono */
+.actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.actions button svg {
+  flex-shrink: 0;
+}
+
+/* Comedero / bebedero */
+.plates {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.stat-label small {
+  opacity: 0.6;
+  margin-left: 4px;
+}
+.fill.food {
+  background: #d9a24a;
+}
+.fill.water {
+  background: #5aa9d9;
+}
+.fill.bad {
+  background: #d9534f;
+}
+
+/* Encabezado */
+.coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.onboarding-emoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.need-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.brain-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

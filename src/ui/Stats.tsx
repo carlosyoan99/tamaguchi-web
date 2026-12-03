@@ -1,29 +1,56 @@
+import { Icon, type IconName } from './Icon';
 import type { Pet } from '../types';
 
-const LABELS: Record<string, string> = {
-  hambre: '🍖 Hambre',
-  sed: '💧 Sed',
-  energia: '⚡ Energía',
-  higiene: '🧼 Higiene',
-  felicidad: '❤️ Felicidad',
-  salud: '✚ Salud',
-};
+const STATS: { key: keyof Pet['stats']; label: string; icon: IconName }[] = [
+  { key: 'hambre', label: 'Hambre', icon: 'food' },
+  { key: 'sed', label: 'Sed', icon: 'water' },
+  { key: 'energia', label: 'Energía', icon: 'energy' },
+  { key: 'higiene', label: 'Higiene', icon: 'hygiene' },
+  { key: 'felicidad', label: 'Felicidad', icon: 'heart' },
+  { key: 'salud', label: 'Salud', icon: 'health' },
+];
 
 export function Stats({ pet }: { pet: Pet }) {
   return (
     <div className="stats">
-      {(Object.keys(LABELS) as (keyof typeof pet.stats)[]).map((k) => {
-        const v = pet.stats[k];
-        const bad = k === 'hambre' || k === 'sed' ? v > 70 : v < 30;
+      {STATS.map(({ key, label, icon }) => {
+        const value = pet.stats[key];
+        const bad = key === 'hambre' || key === 'sed' ? value > 70 : value < 30;
         return (
-          <div key={k} className="stat">
-            <span>{LABELS[k]}</span>
+          <div key={key} className="stat">
+            <span className="stat-label">
+              <Icon name={icon} />
+              {label}
+            </span>
             <div className="bar">
-              <div className={bad ? 'fill bad' : 'fill'} style={{ width: `${v}%` }} />
+              <div className={bad ? 'fill bad' : 'fill'} style={{ width: `${value}%` }} />
             </div>
           </div>
         );
       })}
+
+      <div className="plates">
+        <div className="stat">
+          <span className="stat-label">
+            <Icon name="food" />
+            Comedero
+            <small>{Math.round(pet.comidaEnPlato)}%</small>
+          </span>
+          <div className="bar">
+            <div className="fill food" style={{ width: `${Math.max(2, pet.comidaEnPlato)}%` }} />
+          </div>
+        </div>
+        <div className="stat">
+          <span className="stat-label">
+            <Icon name="water" />
+            Bebedero
+            <small>{Math.round(pet.aguaEnPlato)}%</small>
+          </span>
+          <div className="bar">
+            <div className="fill water" style={{ width: `${Math.max(2, pet.aguaEnPlato)}%` }} />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

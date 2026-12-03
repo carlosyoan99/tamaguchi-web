@@ -3,57 +3,124 @@ import { useGame } from './store';
 import { Pet } from './ui/Pet';
 import { Stats } from './ui/Stats';
 import { Actions } from './ui/Actions';
-import { DebugPanel } from './ui/DebugPanel';
+import { Needs } from './ui/Needs';
+import { Onboarding } from './ui/Onboarding';
+import { BrainPanel } from './ui/BrainPanel';
+import { Icon } from './ui/Icon';
 import './App.css';
 
 export default function App() {
-  const { pet, monedas, debug, tick, catchUp, toggleDebug } = useGame();
+  const pet = useGame((s) => s.pet);
+  const monedas = useGame((s) => s.monedas);
+  const aviso = useGame((s) => s.aviso);
+  const display = useGame((s) => s.display);
+  const tick = useGame((s) => s.tick);
+  const catchUp = useGame((s) => s.catchUp);
+  const saveNow = useGame((s) => s.saveNow);
+  const toggleDebug = useGame((s) => s.toggleDebug);
+  const chooseDisplay = useGame((s) => s.chooseDisplay);
+  const dismissAviso = useGame((s) => s.dismissAviso);
 
-  // catch-up offline al montar
+  // Al montar, recupera el tiempo que la pestaña estuvo cerrada.
   useEffect(() => {
     catchUp();
-  }, []);
+    if (new URLSearchParams(window.location.search).get('debug') === '1') toggleDebug();
+  }, [catchUp, toggleDebug]);
 
-  // loop: 1 tick sim por segundo real
+  // Reloj: el tick no asume 1 s, mide el tiempo real transcurrido (F-01).
   useEffect(() => {
-    const id = setInterval(() => tick(1), 1000);
+    const id = setInterval(() => tick(), 1000);
     return () => clearInterval(id);
   }, [tick]);
 
-  // atajo debug: Ctrl+Shift+D
+  // Guarda al ocultar/cerrar y recupera tiempo al volver.
   useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.shiftKey && e.key === 'D') toggleDebug();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') saveNow();
+      else catchUp();
     };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    const onPageHide = () => saveNow();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, [catchUp, saveNow]);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') toggleDebug();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
   }, [toggleDebug]);
+
+  const otroModo = display === 'numeros' ? 'misterio' : 'numeros';
 
   return (
     <div className="app">
       <header>
         <h1>Tamaguchi</h1>
-        <div className="coins">🪙 {monedas}</div>
+        <div className="header-right">
+          {display !== null && (
+            <button
+              className="mode-toggle"
+              onClick={() => chooseDisplay(otroModo)}
+              aria-label={`Cambiar a modo ${otroModo}`}
+            >
+              {display === 'numeros' ? (
+                <>
+                  <Icon name="numbers" size={14} />
+                  Números
+                </>
+              ) : (
+                <>
+                  <Icon name="mystery" size={14} />
+                  Misterio
+                </>
+              )}
+            </button>
+          )}
+          <div className="coins">
+            <Icon name="coin" size={14} />
+            {monedas}
+          </div>
+        </div>
       </header>
+
+      {aviso && (
+        <div className="aviso" role="status">
+          <span>{aviso}</span>
+          <button onClick={dismissAviso} aria-label="Cerrar aviso">
+            <Icon name="close" size={12} />
+          </button>
+        </div>
+      )}
+
       <main>
         <section className="left">
           <Pet pet={pet} />
           {!pet.viva && (
             <div className="rip">
-              Tu Blob ha fallecido 😢
+              Tu Blob ha fallecido
               <br />
               <small>
                 {pet.nombre}, {Math.floor(pet.edadMinutos / 1440)} días
+                {pet.muerte === 'edad' ? ' · vejez' : ' · negligencia'}
               </small>
             </div>
           )}
         </section>
         <section className="right">
-          <Stats pet={pet} />
+          {display === 'misterio' ? <Needs pet={pet} /> : <Stats pet={pet} />}
           <Actions />
         </section>
       </main>
-      {debug && <DebugPanel />}
+
+      <BrainPanel />
+
+      {display === null && <Onboarding onChoose={chooseDisplay} />}
     </div>
   );
 }
