@@ -1439,8 +1439,10 @@ function advanceDay(world: World, rng: Rng): void {
       }
     }
   }
+  const capacity = LOCATION_LIST.reduce((s, l) => s + (biomeForLocation(l.id).capacidadCarga), 0);
+  const canBirth = world.animales.filter((a) => a.viva).length < capacity;
   for (const mother of births) {
-    if (mother.viva) birth(world, mother, rng);
+    if (mother.viva && canBirth) birth(world, mother, rng);
   }
   world.refugio = clamp100(world.refugio - 0.5);
 }

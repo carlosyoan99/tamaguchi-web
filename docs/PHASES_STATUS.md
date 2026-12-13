@@ -51,10 +51,11 @@ audita como: Hecha, Parcial o Pendiente.
 - Pruebas: 69/69, build OK.
 
 ## Fase 8 — Rendimiento, estabilidad y laboratorio
-- Estado: Hecha (verificada).
-- Hecho: benchmarks 50/100/200, determinismo por semilla (mulberry32),
-  persistencia v1→v2, laboratorio de simulación en UI.
-- Pruebas: 72/72, build OK, lint 0.
+- Estado: Parcial.
+- Hecho: benchmarks 50/100/200 (sin caída), determinismo por semilla,
+  persistencia v1→v2, laboratorio en UI.
+- Pendiente: rendimiento real con 200-1000 animales, animaciones fluidas,
+  ampliación del mapa para poblaciones grandes.
 
 ## Nota
 La ejecución completa de las 9 fases supera una sola sesión. Este documento
