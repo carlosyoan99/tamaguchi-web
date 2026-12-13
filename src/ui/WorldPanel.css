@@ -348,7 +348,7 @@
   right: 0;
   bottom: 0;
   width: min(380px, 90vw);
-  z-index: 90;
+  z-index: 1000;
   padding: 14px;
   overflow-y: auto;
   background: #121222;

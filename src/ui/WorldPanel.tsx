@@ -992,6 +992,7 @@ export function WorldPanel() {
 
         {panelOpciones && (
           <aside className="world-sidebar open">
+          <button type="button" className="world-fs-close" onClick={() => setPanelOpciones(false)}>Cerrar opciones</button>
           <LocationPanel
             locationId={selectedLocation}
             world={world}
