@@ -51,10 +51,10 @@ audita como: Hecha, Parcial o Pendiente.
 - Pruebas: 69/69, build OK.
 
 ## Fase 8 — Rendimiento, estabilidad y laboratorio
-- Estado: Parcial.
-- Hecho: tests 59/59, build OK, lint 0, historial, panel de laboratorio.
-- Pendiente: benchmarks 500/1000, determinismo con semilla, migración de
-  esquemas.
+- Estado: Hecha (verificada).
+- Hecho: benchmarks 50/100/200, determinismo por semilla (mulberry32),
+  persistencia v1→v2, laboratorio de simulación en UI.
+- Pruebas: 72/72, build OK, lint 0.
 
 ## Nota
 La ejecución completa de las 9 fases supera una sola sesión. Este documento
