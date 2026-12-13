@@ -517,8 +517,26 @@ function actionLocation(world: World, animal: Animal, action: SimActionId, targe
       return target?.ubicacion ?? animal.ubicacion;
     case 'explorar':
       return LOCATION_LIST[Math.floor((world.dia + animal.edadDias) % LOCATION_LIST.length)].id;
-    default:
-      return animal.ubicacion;
+    default: {
+      // Evita amontonamiento: si la ubicación actual está saturada, busca una menos poblada.
+      const here = world.animales.filter((a) => a.viva && a.ubicacion === animal.ubicacion).length;
+      if (here <= 8) return animal.ubicacion;
+      const counts = new Map<LocationId, number>();
+      for (const loc of LOCATION_LIST) counts.set(loc.id, 0);
+      for (const a of world.animales) {
+        if (a.viva) counts.set(a.ubicacion, (counts.get(a.ubicacion) ?? 0) + 1);
+      }
+      let best = animal.ubicacion;
+      let bestCount = Infinity;
+      for (const loc of LOCATION_LIST) {
+        const c = counts.get(loc.id) ?? 0;
+        if (c < bestCount) {
+          bestCount = c;
+          best = loc.id;
+        }
+      }
+      return best;
+    }
   }
 }
 
