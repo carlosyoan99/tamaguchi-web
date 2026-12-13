@@ -363,8 +363,8 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     scene.background = new THREE.Color(0x0c1220);
     scene.fog = new THREE.Fog(0x0c1220, 34, 92);
 
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 120);
-    camera.position.set(0, 24, 30);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+    camera.position.set(0, 30, 40);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 0.4, 0);

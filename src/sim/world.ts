@@ -1,5 +1,7 @@
 import { mulberry32, type Rng } from './rng';
 import { BRAIN_OUTPUTS, createBrain, evaluateBrain, inheritBrain, mutateBrain, trainBrain } from './neural';
+import { applyNeeds } from './needs';
+import { actionLocation } from './movement';
 import { findRoute3D } from './navmesh';
 import { perceive, countPerceived, buildPerceptionIndex } from './perception';
 import type { SpatialHashGrid } from './spatial';
@@ -195,10 +197,10 @@ export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: 
       totalUpdates: 0,
       totalReward: 0,
       averageReward: 0,
-      learningRate: 0.02,
+      learningRate: 0.03,
       fitness: 0,
       fitnessComponentes: { supervivencia: 0, alimentacion: 0, salud: 0, reproduccion: 0, social: 0 },
-      lambda: 0.1,
+      lambda: 0.2,
       gamma: 0.7,
       rewardWeights: { necesidades: 1, vida: 1, heridas: 1 },
       capacidadMemoria: 32,
@@ -479,87 +481,6 @@ function actionDuration(action: SimActionId): number {
       return 2;
     default:
       return 3;
-  }
-}
-
-function actionLocation(world: World, animal: Animal, action: SimActionId, target: Animal | null): LocationId {
-  const natural = actionLocationCore(world, animal, action, target);
-  // Evita amontonamiento: si el destino está saturado, busca una locación menos poblada.
-  const counts = new Map<LocationId, number>();
-  for (const loc of LOCATION_LIST) counts.set(loc.id, 0);
-  for (const a of world.animales) if (a.viva) counts.set(a.ubicacion, (counts.get(a.ubicacion) ?? 0) + 1);
-  if ((counts.get(natural) ?? 0) > 12) {
-    let best = natural;
-    let bestCount = Infinity;
-    for (const loc of LOCATION_LIST) {
-      const c = counts.get(loc.id) ?? 0;
-      if (c < bestCount) { bestCount = c; best = loc.id; }
-    }
-    return best;
-  }
-  return natural;
-}
-
-function actionLocationCore(world: World, animal: Animal, action: SimActionId, target: Animal | null): LocationId {
-  switch (action) {
-    case 'beber':
-      return 'rio';
-    case 'dormir':
-      return animal.hogar === 'cueva' ? 'cueva' : 'cueva';
-    case 'recolectar':
-      return animal.especie === 'castor' ? 'rio' : 'bosque';
-    case 'cazar':
-      return 'caza';
-    case 'construir':
-      return 'aldea';
-    case 'socializar':
-    case 'jugar':
-      return target?.ubicacion ?? 'aldea';
-    case 'ensenar':
-      return target?.ubicacion ?? 'escuela';
-    case 'cuidar':
-      return target?.ubicacion ?? 'clinica';
-    case 'curar':
-      return target?.ubicacion ?? 'clinica';
-    case 'intercambiar':
-      return 'mercado';
-    case 'esconderse':
-      return animal.ubicacion === 'bosque' || animal.ubicacion === 'cueva' || animal.ubicacion === 'caza'
-        ? animal.ubicacion
-        : 'cueva';
-    case 'defender':
-      return animal.ubicacion === 'caza' || animal.ubicacion === 'aldea' ? animal.ubicacion : 'caza';
-    case 'pedir_ayuda':
-      return animal.ubicacion;
-    case 'mediar':
-      return animal.ubicacion === 'aldea' || animal.ubicacion === 'escuela' ? animal.ubicacion : 'escuela';
-    case 'cortejar':
-      return 'pradera';
-    case 'pelear':
-    case 'robar':
-      return target?.ubicacion ?? animal.ubicacion;
-    case 'explorar':
-      return LOCATION_LIST[Math.floor((world.dia + animal.edadDias) % LOCATION_LIST.length)].id;
-    default: {
-      // Evita amontonamiento: si la ubicación actual está saturada, busca una menos poblada.
-      const here = world.animales.filter((a) => a.viva && a.ubicacion === animal.ubicacion).length;
-      if (here <= 8) return animal.ubicacion;
-      const counts = new Map<LocationId, number>();
-      for (const loc of LOCATION_LIST) counts.set(loc.id, 0);
-      for (const a of world.animales) {
-        if (a.viva) counts.set(a.ubicacion, (counts.get(a.ubicacion) ?? 0) + 1);
-      }
-      let best = animal.ubicacion;
-      let bestCount = Infinity;
-      for (const loc of LOCATION_LIST) {
-        const c = counts.get(loc.id) ?? 0;
-        if (c < bestCount) {
-          bestCount = c;
-          best = loc.id;
-        }
-      }
-      return best;
-    }
   }
 }
 
@@ -1143,66 +1064,6 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
   animal.objetivoId = null;
 }
 
-function applyNeeds(world: World, animal: Animal): void {
-  const ritmo = SPECIES[animal.especie].ritmo;
-  const scarcity = 1 + world.reglas.escasez / 160;
-  const season = world.estacion;
-  const cat = world.catastrofe?.tipo;
-  const night = world.minuto >= 20 * 60 || world.minuto < 6 * 60;
-  const hungerMult = (season === 'invierno' ? 1.2 : 1) * (cat === 'sequia' ? 1.15 : 1) * (world.reglas.clima === 'sequia' ? 1.1 : 1);
-  const thirstMult = (season === 'verano' || world.reglas.clima === 'ola_calor' ? 1.25 : 1) * (cat === 'sequia' ? 1.55 : 1) * (world.reglas.clima === 'lluvia' ? 0.75 : 1) * (world.reglas.clima === 'sequia' ? 1.2 : 1) * (world.reglas.clima === 'ola_calor' ? 1.2 : 1);
-  const cold = season === 'invierno' || world.reglas.clima === 'frio' || world.reglas.clima === 'nieve' || world.reglas.clima === 'ola_frio';
-  const hot = season === 'verano' || world.reglas.clima === 'ola_calor' || world.reglas.clima === 'sequia';
-  animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 0.05 * ritmo.hambre * scarcity * hungerMult);
-  animal.necesidades.sed = clamp100(animal.necesidades.sed + 0.065 * ritmo.sed * scarcity * thirstMult);
-  animal.necesidades.sueno = clamp100(animal.necesidades.sueno + (night ? 0.09 : 0.035) * ritmo.sueno);
-  animal.necesidades.social = clamp100(animal.necesidades.social + 0.018);
-  animal.necesidades.higiene = clamp100(animal.necesidades.higiene + 0.012);
-  if (night && animal.ubicacion !== 'cueva' && animal.ubicacion !== 'aldea') {
-    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.02);
-  }
-  if (cold && animal.ubicacion !== 'cueva' && animal.ubicacion !== 'aldea') {
-    animal.salud.vida = clamp100(animal.salud.vida - 0.004);
-    animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 0.01);
-  }
-  if (hot) {
-    animal.necesidades.sed = clamp100(animal.necesidades.sed + 0.02);
-  }
-  if (world.reglas.clima === 'tormenta') {
-    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.04);
-  }
-  if (world.reglas.clima === 'niebla') {
-    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.015);
-  }
-  if (season === 'verano' && (animal.ubicacion === 'pradera' || animal.ubicacion === 'caza') && !night) {
-    animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.01);
-  }
-  if (cat === 'tormenta') {
-    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.03);
-    if (animal.accion === 'explorar' || animal.accion === 'cazar') {
-      animal.salud.heridas = clamp100(animal.salud.heridas + 0.004);
-    }
-  }
-  if (cat === 'plaga') animal.salud.infeccion = clamp100(animal.salud.infeccion + 0.008);
-  if (cat === 'incendio' && animal.ubicacion === 'bosque') {
-    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.08);
-    animal.salud.vida = clamp100(animal.salud.vida - 0.01);
-  }
-
-  if (animal.necesidades.hambre > 85) animal.salud.vida = clamp100(animal.salud.vida - 0.004);
-  if (animal.necesidades.sed > 85) animal.salud.vida = clamp100(animal.salud.vida - 0.006);
-  if (animal.necesidades.sueno > 90) animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.02);
-  if (animal.salud.heridas > 30) {
-    animal.salud.infeccion = clamp100(animal.salud.infeccion + 0.003 + animal.salud.heridas / 9000);
-  }
-  if (animal.salud.infeccion > 20) animal.salud.vida = clamp100(animal.salud.vida - 0.006);
-  if (animal.salud.heridas > 0) animal.salud.dolor = clamp100(animal.salud.dolor + 0.002);
-  if (animal.necesidades.hambre < 30 && animal.necesidades.sed < 30 && animal.salud.heridas < 10) {
-    animal.salud.vida = clamp100(animal.salud.vida + 0.004);
-  }
-  animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.01);
-}
-
 function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
   const decision = chooseAction(world, animal, rng, perceptionIndex);
   const inputs = brainInputsFor(world, animal, perceptionIndex);
@@ -1358,10 +1219,10 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
     totalUpdates: 0,
     totalReward: 0,
     averageReward: 0,
-    learningRate: 0.02,
+    learningRate: 0.03,
     fitness: father ? (mother.aprendizaje?.fitness ?? 0 + (father.aprendizaje?.fitness ?? 0)) / 2 : (mother.aprendizaje?.fitness ?? 0),
     fitnessComponentes: { supervivencia: 0, alimentacion: 0, salud: 0, reproduccion: 0, social: 0 },
-    lambda: father ? ((mother.aprendizaje?.lambda ?? 0.1) + (father.aprendizaje?.lambda ?? 0.1)) / 2 : (mother.aprendizaje?.lambda ?? 0.1),
+    lambda: father ? ((mother.aprendizaje?.lambda ?? 0.2) + (father.aprendizaje?.lambda ?? 0.2)) / 2 : (mother.aprendizaje?.lambda ?? 0.2),
     gamma: father ? ((mother.aprendizaje?.gamma ?? 0.7) + (father.aprendizaje?.gamma ?? 0.7)) / 2 : (mother.aprendizaje?.gamma ?? 0.7),
     rewardWeights: father
       ? {
