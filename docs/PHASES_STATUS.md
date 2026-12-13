@@ -16,12 +16,14 @@ audita como: Hecha, Parcial o Pendiente.
 - Pendiente: fixed timestep con acumulador documentado.
 
 ## Fase 2 — Inteligencia individual
-- Estado: Hecha.
-- Hecho: cerebro 20-24-22, utilidad híbrida, TD, buffer circular, recompensas.
+- Estado: Hecha (verificada).
+- Hecho: cerebro 20-24-22, 20 entradas, utilidad híbrida, TD con γ, buffer circular, recompensas, desarrollo.
+- Pruebas: world.test.ts, contracts.test.ts.
 
 ## Fase 3 — Especies, genética y reproducción
-- Estado: Hecha.
-- Hecho: 8 especies, genoma, reproducción, herencia, mutación, generaciones.
+- Estado: Hecha (verificada).
+- Hecho: 8 especies data-driven, genoma, reproducción, herencia genética y neuronal, mutación acotada, generaciones.
+- Pruebas: world.test.ts (nacimientos), migration.test.ts.
 
 ## Fase 4 — Ecosistema y biomas
 - Estado: Parcial.
