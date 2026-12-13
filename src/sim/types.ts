@@ -213,7 +213,7 @@ export interface WorldRules {
   agresividad: number;
   escasez: number;
   natalidad: number;
-  clima: 'templado' | 'lluvia' | 'sequia' | 'frio';
+  clima: 'templado' | 'lluvia' | 'sequia' | 'frio' | 'nieve' | 'ola_calor' | 'ola_frio' | 'tormenta' | 'niebla';
 }
 
 export interface WorldEvent {

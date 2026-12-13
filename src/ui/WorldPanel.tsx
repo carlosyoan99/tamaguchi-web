@@ -1044,6 +1044,11 @@ export function WorldPanel() {
                 <option value="lluvia">Lluvia</option>
                 <option value="sequia">Sequía</option>
                 <option value="frio">Frío</option>
+                <option value="nieve">Nieve</option>
+                <option value="ola_calor">Ola de calor</option>
+                <option value="ola_frio">Ola de frío</option>
+                <option value="tormenta">Tormenta</option>
+                <option value="niebla">Niebla</option>
               </select>
             </label>
           </div>

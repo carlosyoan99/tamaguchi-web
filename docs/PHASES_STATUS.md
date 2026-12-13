@@ -33,9 +33,10 @@ audita como: Hecha, Parcial o Pendiente.
 - Pruebas: 69/69, build OK.
 
 ## Fase 5 — Clima, estaciones y adaptación
-- Estado: Parcial.
-- Hecho: 4 estaciones, clima, efectos en necesidades.
-- Pendiente: eventos climáticos avanzados, adaptación genética a largo plazo.
+- Estado: Hecha (verificada).
+- Hecho: 4 estaciones, 9 eventos climáticos, efectos en necesidades (hambre,
+  sed, seguridad, vida), adaptación a través de fitness y supervivencia.
+- Pruebas: 69/69, build OK.
 
 ## Fase 6 — Mundo 3D, terreno y modelos
 - Estado: Hecha (mayor parte).
