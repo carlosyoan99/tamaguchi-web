@@ -2,7 +2,7 @@ import { LOCATIONS } from './catalog';
 import type { Animal, LocationId, SpeciesId } from './types';
 
 /** El mapa lógico usa 0..100; la escena 3D usa unas 33 unidades. */
-export const MAP_SCALE = 3.0;
+export const MAP_SCALE = 2.0;
 
 export interface Vec3 {
   x: number;

@@ -53,9 +53,9 @@ audita como: Hecha, Parcial o Pendiente.
 ## Fase 8 — Rendimiento, estabilidad y laboratorio
 - Estado: Parcial.
 - Hecho: benchmarks 50/100/200, determinismo por semilla, persistencia v1→v2,
-  laboratorio en UI, reloj cableado al store (SimulationClock).
-- Pendiente: rendimiento real con 200-1000, animaciones fluidas, ampliación
-  del mapa.
+  laboratorio en UI, reloj cableado al store (SimulationClock), mapa ampliado
+  (MAP_SCALE 2.0), streaming vía LOD.
+- Pendiente: rendimiento real con 1000 animales, animaciones fluidas.
 
 ## Nota
 La ejecución completa de las 9 fases supera una sola sesión. Este documento

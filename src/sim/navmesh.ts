@@ -56,7 +56,7 @@ export function findRoute3D(start: LocationId, end: LocationId, species: Species
   if (locomotion === 'fly') {
     const a = locationPosition(start);
     const b = locationPosition(end);
-    if (distance3D(a, b) <= 30) return [start, end];
+    if (distance3D(a, b) <= 45) return [start, end];
   }
 
   const distances = new Map<LocationId, number>([[start, 0]]);
