@@ -30,4 +30,3 @@ Juegos similares y fuentes que informan el diseño. Detalle completo en
 - Muerte permanente + memorial (D-05).
 - Visibilidad híbrida configurable (D-06).
 - Laboratorio avanzado en v0.1.1 (D-07).
-EOF

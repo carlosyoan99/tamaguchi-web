@@ -6,4 +6,3 @@
   red obligatoria. Nube opt-in a partir de v0.7.0.
 - **Consecuencias**: sin datos de uso reales; el feedback viene de issues y
   revisiones manuales.
-EOF

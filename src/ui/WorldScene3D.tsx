@@ -1,0 +1,1027 @@
+import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { LOCATIONS, SPECIES } from '../sim/catalog';
+import { playSpeciesSound } from './worldSound';
+import type { Animal, LocationId, World } from '../sim/types';
+import { MAP_SCALE, configureTerrain, seededRandom, terrainHeight as baseTerrainHeight } from '../sim/map3d';
+import { animalLodLevel } from './3d/AnimalLOD';
+import {
+  applyAnimalLod,
+  attachAnimalModel,
+  createAnimalAssets,
+  createAnimalView,
+  disposeAnimalView,
+  modelKeyFor,
+  modelUrlsFor,
+  startAnimalDeath,
+  updateAnimalDeath,
+  updateAnimalView,
+  type AnimalView,
+} from './3d/AnimalFactory';
+import { AnimalModelLoader } from './3d/AnimalModelLoader';
+import { disposeProceduralAssets } from './3d/AnimalFallback';
+
+interface Props {
+  world: World;
+  selectedId: string | null;
+  selectedLocation: LocationId;
+  followId?: string | null;
+  soundEnabled?: boolean;
+  cine?: boolean;
+  libre?: boolean;
+  onSelect: (id: string | null) => void;
+  onSelectLocation: (id: LocationId) => void;
+  onFps?: (fps: number) => void;
+  onStats?: (stats: {
+    drawCalls: number;
+    visibleAnimals: number;
+    totalAnimals: number;
+    modelsLoaded: number;
+    lods: [number, number, number, number];
+  }) => void;
+}
+
+interface SceneHandle {
+  sync: (world: World, selectedId: string | null, selectedLocation: LocationId) => void;
+  dispose: () => void;
+}
+
+const LOCATION_VECTOR: Record<LocationId, THREE.Vector3> = Object.fromEntries(
+  Object.values(LOCATIONS).map((loc) => [
+    loc.id,
+    new THREE.Vector3((loc.x - 50) / MAP_SCALE, 0, (loc.y - 50) / MAP_SCALE),
+  ]),
+) as Record<LocationId, THREE.Vector3>;
+
+const EDGES: [LocationId, LocationId][] = [
+  ['pradera', 'bosque'],
+  ['pradera', 'aldea2'],
+  ['pradera', 'escuela'],
+  ['bosque', 'escuela'],
+  ['bosque', 'rio'],
+  ['bosque', 'caza'],
+  ['escuela', 'rio'],
+  ['escuela', 'caza'],
+  ['rio', 'caza'],
+  ['rio', 'aldea'],
+  ['rio', 'aldea2'],
+  ['caza', 'cueva'],
+  ['caza', 'mercado'],
+  ['caza', 'aldea'],
+  ['cueva', 'mercado'],
+  ['aldea', 'aldea2'],
+  ['aldea', 'bosque2'],
+  ['aldea', 'caza2'],
+  ['aldea', 'clinica'],
+  ['aldea', 'mercado'],
+  ['aldea2', 'bosque2'],
+  ['bosque2', 'caza2'],
+  ['bosque2', 'rio2'],
+  ['mercado', 'clinica'],
+  ['clinica', 'pradera2'],
+  ['clinica', 'caza2'],
+  ['pradera2', 'caza2'],
+  ['caza2', 'rio2'],
+  ['caza2', 'cueva2'],
+  ['rio2', 'cueva2'],
+];
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+function makeLabel(text: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 320;
+  canvas.height = 72;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(8, 8, 18, 0.76)';
+    ctx.beginPath();
+    ctx.roundRect(18, 10, 284, 50, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 212, 121, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#f4f1e8';
+    ctx.fillText(text, 160, 37);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
+  const sprite = new THREE.Sprite(material);
+  sprite.scale.set(2.9, 0.66, 1);
+  sprite.position.y = 1.6;
+  return sprite;
+}
+
+const FLAT_PLATEAU = 2.2;
+const FLAT_FALLOFF = 3.6;
+const FLAT_HEIGHT = 0.05;
+const LOCATION_GROUND = Object.values(LOCATIONS).map((loc) => ({
+  x: (loc.x - 50) / MAP_SCALE,
+  z: (loc.y - 50) / MAP_SCALE,
+}));
+const LOCATION_COLORS = Object.values(LOCATIONS).map((loc) => ({
+  vector: LOCATION_VECTOR[loc.id],
+  color: new THREE.Color(loc.color),
+}));
+const BASE_GROUND_COLOR = new THREE.Color(0x35553c);
+
+/** Color de bioma del suelo: mezcla suave de las locaciones cercanas. */
+function groundColorAt(x: number, z: number, out: THREE.Color): THREE.Color {
+  out.copy(BASE_GROUND_COLOR);
+  let total = 0;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (const spot of LOCATION_COLORS) {
+    const dx = x - spot.vector.x;
+    const dz = z - spot.vector.z;
+    const weight = 1 / (dx * dx + dz * dz + 6);
+    r += spot.color.r * weight;
+    g += spot.color.g * weight;
+    b += spot.color.b * weight;
+    total += weight;
+  }
+  if (total > 0) {
+    out.lerp(new THREE.Color(r / total, g / total, b / total), 0.82);
+  }
+  return out;
+}
+
+/**
+ * Altura del terreno. Cerca de una locación el terreno se aplana para que la
+ * plataforma, los edificios y los animales apoyen sin hundirse.
+ */
+function terrainHeight(x: number, z: number): number {
+  let flatten = 0;
+  for (const spot of LOCATION_GROUND) {
+    const distance = Math.hypot(x - spot.x, z - spot.z);
+    if (distance >= FLAT_FALLOFF) continue;
+    const t =
+      distance <= FLAT_PLATEAU
+        ? 1
+        : 1 - (distance - FLAT_PLATEAU) / (FLAT_FALLOFF - FLAT_PLATEAU);
+    const smooth = t * t * (3 - 2 * t);
+    flatten = Math.max(flatten, smooth);
+  }
+  return baseTerrainHeight(x, z) * (1 - flatten) + FLAT_HEIGHT * flatten;
+}
+
+function animalPosition(animal: Animal, indexAtLocation: number): THREE.Vector3 {
+  const base = LOCATION_VECTOR[animal.ubicacion];
+  const angle = indexAtLocation * 2.399963 + hash(animal.id) * Math.PI * 2;
+  const radius = 1.9 + Math.sqrt(indexAtLocation + 1) * 0.55;
+  const x = base.x + Math.cos(angle) * radius;
+  const z = base.z + Math.sin(angle) * radius;
+  return new THREE.Vector3(x, terrainHeight(x, z) + 0.32, z);
+}
+
+function findAnimalId(object: THREE.Object3D | null): string | null {
+  let current: THREE.Object3D | null = object;
+  while (current) {
+    const id = current.userData.animalId;
+    if (typeof id === 'string') return id;
+    current = current.parent;
+  }
+  return null;
+}
+
+function addTree(scene: THREE.Scene, x: number, z: number, scale: number, trunk: THREE.Material, leaves: THREE.Material): THREE.Group {
+  const t = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.6, 5), trunk);
+  stem.position.y = 0.3;
+  stem.castShadow = true;
+  t.add(stem);
+  const crown = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 6), leaves);
+  crown.position.y = 0.95;
+  crown.castShadow = true;
+  t.add(crown);
+  t.position.set(x, terrainHeight(x, z), z);
+  t.scale.setScalar(scale);
+  scene.add(t);
+  return t;
+}
+
+function addHut(scene: THREE.Scene, x: number, z: number, baseMat: THREE.Material, roofMat: THREE.Material) {
+  const hut = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.45, 7), baseMat);
+  base.position.y = 0.22;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  hut.add(base);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.6, 0.45, 7), roofMat);
+  roof.position.y = 0.66;
+  roof.castShadow = true;
+  hut.add(roof);
+  hut.position.set(x, terrainHeight(x, z), z);
+  scene.add(hut);
+}
+
+/** Cinta de agua que sigue el relieve entre dos o más puntos. */
+function addRiver(scene: THREE.Scene, points: [number, number][], width: number, material: THREE.Material): void {
+  const curve = new THREE.CatmullRomCurve3(
+    points.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+    false,
+    'catmullrom',
+    0.4,
+  );
+  const steps = 56;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const point = curve.getPoint(t);
+    const tangent = curve.getTangent(t);
+    const nx = -tangent.z;
+    const nz = tangent.x;
+    const half = width * (0.78 + 0.22 * Math.sin(t * Math.PI * 4));
+    const y = terrainHeight(point.x, point.z) + 0.045;
+    positions.push(point.x + nx * half, y, point.z + nz * half);
+    positions.push(point.x - nx * half, y, point.z - nz * half);
+  }
+  for (let i = 0; i < steps; i++) {
+    const a = i * 2;
+    indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const river = new THREE.Mesh(geometry, material);
+  river.receiveShadow = true;
+  scene.add(river);
+}
+
+/** Lago o charca plana sobre una locación aplanada. */
+function addLake(scene: THREE.Scene, x: number, z: number, radius: number, material: THREE.Material): THREE.Mesh {
+  const lake = new THREE.Mesh(new THREE.CircleGeometry(radius, 24), material);
+  lake.rotation.x = -Math.PI / 2;
+  lake.position.set(x, terrainHeight(x, z) + 0.04, z);
+  lake.receiveShadow = true;
+  scene.add(lake);
+  return lake;
+}
+
+/** Montaña lejana con cumbre nevada. */
+function addMountain(
+  scene: THREE.Scene,
+  x: number,
+  z: number,
+  height: number,
+  radius: number,
+  rockMat: THREE.Material,
+  snowMat: THREE.Material,
+): void {
+  const baseY = terrainHeight(x, z);
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 7), rockMat);
+  rock.position.set(x, baseY + height * 0.5 - 0.05, z);
+  rock.rotation.y = x + z;
+  rock.castShadow = true;
+  rock.receiveShadow = true;
+  scene.add(rock);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.34, height * 0.28, 7), snowMat);
+  cap.position.set(x, baseY + height * 0.86, z);
+  cap.castShadow = true;
+  scene.add(cap);
+}
+
+export function WorldScene3D({ world, selectedId, selectedLocation, followId, soundEnabled = true, cine = false, libre = false, onSelect, onSelectLocation, onFps, onStats }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const handleRef = useRef<SceneHandle | null>(null);
+  const followIdRef = useRef<string | null>(followId ?? null);
+  const selectedIdRef = useRef<string | null>(selectedId);
+  const soundEnabledRef = useRef(soundEnabled);
+  const cineRef = useRef(cine);
+  const libreRef = useRef(libre);
+  const onSelectRef = useRef(onSelect);
+  const onSelectLocationRef = useRef(onSelectLocation);
+  const onFpsRef = useRef(onFps);
+  const onStatsRef = useRef(onStats);
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+    onSelectLocationRef.current = onSelectLocation;
+    onFpsRef.current = onFps;
+    onStatsRef.current = onStats;
+    selectedIdRef.current = selectedId;
+    followIdRef.current = followId ?? null;
+    soundEnabledRef.current = soundEnabled;
+    cineRef.current = cine;
+    libreRef.current = libre;
+  }, [onSelect, onSelectLocation, onFps, onStats, selectedId, followId, soundEnabled, cine, libre]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    configureTerrain(world.seed);
+    let weather: THREE.Points | null = null;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    } catch {
+      container.textContent = 'Tu navegador no puede crear un contexto WebGL. Usa la vista 2D.';
+      return;
+    }
+
+    const maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    let pixelRatio = maxPixelRatio;
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(container.clientWidth, Math.max(360, container.clientHeight));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.domElement.className = 'world-canvas';
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c1220);
+    scene.fog = new THREE.Fog(0x0c1220, 34, 92);
+
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 120);
+    camera.position.set(0, 24, 30);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.4, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 8;
+    controls.maxDistance = 78;
+    controls.maxPolarAngle = Math.PI * 0.47;
+    controls.minPolarAngle = Math.PI * 0.12;
+    controls.autoRotateSpeed = 0.6;
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x26301f, 1.25));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.16));
+    const sun = new THREE.DirectionalLight(0xfff2cf, 2.35);
+    sun.position.set(-9, 16, 10);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -28;
+    sun.shadow.camera.right = 28;
+    sun.shadow.camera.top = 22;
+    sun.shadow.camera.bottom = -22;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.radius = 3;
+    scene.add(sun);
+
+    const groundGeometry = new THREE.PlaneGeometry(56, 44, 84, 66);
+    const groundPosition = groundGeometry.attributes.position;
+    const groundColors = new Float32Array(groundPosition.count * 3);
+    const groundMottle = seededRandom(world.seed ^ 0x51ed);
+    const biomeColor = new THREE.Color();
+    for (let i = 0; i < groundPosition.count; i++) {
+      // El plano se rota -90°: su Y local se convierte en -Z del mundo.
+      const x = groundPosition.getX(i);
+      const z = -groundPosition.getY(i);
+      groundPosition.setZ(i, terrainHeight(x, z));
+      groundColorAt(x, z, biomeColor);
+      const shade = 0.84 + groundMottle() * 0.28;
+      groundColors[i * 3] = Math.min(1, biomeColor.r * shade);
+      groundColors[i * 3 + 1] = Math.min(1, biomeColor.g * shade);
+      groundColors[i * 3 + 2] = Math.min(1, biomeColor.b * shade);
+    }
+    groundGeometry.setAttribute('color', new THREE.BufferAttribute(groundColors, 3));
+    groundGeometry.computeVertexNormals();
+    const ground = new THREE.Mesh(
+      groundGeometry,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, metalness: 0 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const weatherGeometry = new THREE.BufferGeometry();
+    const weatherCount = 700;
+    const weatherPositions = new Float32Array(weatherCount * 3);
+    for (let i = 0; i < weatherCount; i++) {
+      weatherPositions[i * 3] = (Math.random() - 0.5) * 64;
+      weatherPositions[i * 3 + 1] = Math.random() * 22;
+      weatherPositions[i * 3 + 2] = (Math.random() - 0.5) * 52;
+    }
+    weatherGeometry.setAttribute('position', new THREE.BufferAttribute(weatherPositions, 3));
+    weather = new THREE.Points(
+      weatherGeometry,
+      new THREE.PointsMaterial({ color: 0x88bbff, size: 0.08, transparent: true, opacity: 0.7, depthWrite: false }),
+    );
+    weather.visible = false;
+    scene.add(weather);
+
+    // Manchas de terreno para dar profundidad sin texturas externas.
+    const patchMaterial = new THREE.MeshStandardMaterial({ color: 0x24402c, roughness: 1, transparent: true, opacity: 0.55 });
+    for (let i = 0; i < 28; i++) {
+      const angle = i * 2.399;
+      const radius = 5 + (i % 8) * 2.2;
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(1.0 + (i % 3) * 0.55, 7), patchMaterial);
+      patch.rotation.x = -Math.PI / 2;
+      const px = Math.cos(angle) * radius;
+      const pz = Math.sin(angle) * radius;
+      patch.position.set(px, terrainHeight(px, pz) + 0.01, pz);
+      patch.receiveShadow = true;
+      scene.add(patch);
+    }
+
+    const hillMaterial = new THREE.MeshStandardMaterial({ color: 0x33553a, roughness: 1, flatShading: true });
+    for (let i = 0; i < 24; i++) {
+      const angle = i * 2.399;
+      const radius = 16 + (i % 5) * 1.8;
+      const hill = new THREE.Mesh(
+        new THREE.ConeGeometry(1.2 + (i % 3) * 0.4, 1.1 + (i % 5) * 0.28, 5),
+        hillMaterial,
+      );
+      hill.position.set(Math.cos(angle) * radius, 0.35, Math.sin(angle) * radius);
+      hill.rotation.y = angle;
+      hill.castShadow = true;
+      scene.add(hill);
+    }
+
+    const pathMaterial = new THREE.LineBasicMaterial({ color: 0xb8b8d6, transparent: true, opacity: 0.28 });
+    for (const [a, b] of EDGES) {
+      const from = LOCATION_VECTOR[a];
+      const to = LOCATION_VECTOR[b];
+      const steps = Math.max(2, Math.ceil(from.distanceTo(to) * 2));
+      const points: THREE.Vector3[] = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = from.x + (to.x - from.x) * t;
+        const z = from.z + (to.z - from.z) * t;
+        points.push(new THREE.Vector3(x, terrainHeight(x, z) + 0.06, z));
+      }
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), pathMaterial);
+      scene.add(line);
+    }
+
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3f2a, roughness: 1, flatShading: true });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f6a3d, roughness: 0.95, flatShading: true });
+    const hutMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, flatShading: true });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xb04a3a, roughness: 0.9, flatShading: true });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6a6a72, roughness: 0.96, flatShading: true });
+    const clinicMat = new THREE.MeshStandardMaterial({ color: 0xd8d8e8, roughness: 0.85, flatShading: true });
+    const schoolMat = new THREE.MeshStandardMaterial({ color: 0x6a5a9a, roughness: 0.85, flatShading: true });
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x3d8fb0,
+      transparent: true,
+      opacity: 0.74,
+      roughness: 0.18,
+      metalness: 0.08,
+      side: THREE.DoubleSide,
+    });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf2f6ff, roughness: 0.7, flatShading: true });
+    const mountainMat = new THREE.MeshStandardMaterial({ color: 0x56506a, roughness: 0.96, flatShading: true });
+
+    // Decorado con "streaming" simple: lo pequeño se oculta al alejarse.
+    const decorRand = seededRandom(world.seed ^ 0x2f6a3d);
+    const decor: { object: THREE.Object3D; maxDistance: number }[] = [];
+    const registerDecor = (object: THREE.Object3D, maxDistance: number) => {
+      decor.push({ object, maxDistance });
+      return object;
+    };
+
+    // Bosques: árboles alrededor de las dos locaciones de bosque.
+    for (const [loc, count] of [['bosque', 14], ['bosque2', 10]] as [LocationId, number][]) {
+      const forest = LOCATION_VECTOR[loc];
+      for (let i = 0; i < count; i++) {
+        const a = i * 2.399 + 0.5 + decorRand() * 0.5;
+        const r = 1.8 + (i % 4) * 0.55 + decorRand() * 0.35;
+        const tree = addTree(scene, forest.x + Math.cos(a) * r, forest.z + Math.sin(a) * r, 0.75 + decorRand() * 0.5, trunkMat, leafMat);
+        registerDecor(tree, 44);
+      }
+    }
+    // Praderas: hierba baja.
+    for (const [loc, count] of [['pradera', 12], ['pradera2', 10]] as [LocationId, number][]) {
+      const prairie = LOCATION_VECTOR[loc];
+      for (let i = 0; i < count; i++) {
+        const a = i * 2.1 + decorRand() * 0.3;
+        const r = 1.5 + (i % 4) * 0.5 + decorRand() * 0.3;
+        const grass = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.35, 4), leafMat);
+        const gx = prairie.x + Math.cos(a) * r;
+        const gz = prairie.z + Math.sin(a) * r;
+        grass.position.set(gx, terrainHeight(gx, gz) + 0.17, gz);
+        grass.castShadow = true;
+        scene.add(grass);
+        registerDecor(grass, 30);
+      }
+    }
+    // Cuevas y zonas de caza: rocas.
+    for (const [loc, count] of [['cueva', 7], ['cueva2', 6], ['caza', 6], ['caza2', 6]] as [LocationId, number][]) {
+      const base = LOCATION_VECTOR[loc];
+      for (let i = 0; i < count; i++) {
+        const a = i * 2.399 + decorRand() * 0.2;
+        const r = 1.4 + (i % 3) * 0.55 + decorRand() * 0.2;
+        const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28 + (i % 3) * 0.14, 0), rockMat);
+        const rx = base.x + Math.cos(a) * r;
+        const rz = base.z + Math.sin(a) * r;
+        rock.position.set(rx, terrainHeight(rx, rz) + 0.24, rz);
+        rock.rotation.set(a, a * 0.5, 0);
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        scene.add(rock);
+        registerDecor(rock, 40);
+      }
+    }
+    // Aldeas y mercado: chozas y puestos.
+    for (const [loc, count, baseMat, topMat] of [
+      ['aldea', 4, hutMat, roofMat],
+      ['aldea2', 3, hutMat, roofMat],
+      ['mercado', 3, roofMat, hutMat],
+    ] as [LocationId, number, THREE.Material, THREE.Material][]) {
+      const center = LOCATION_VECTOR[loc];
+      for (let i = 0; i < count; i++) {
+        const a = i * 1.9 + 0.4 + decorRand() * 0.2;
+        addHut(scene, center.x + Math.cos(a) * 1.8, center.z + Math.sin(a) * 1.8, baseMat, topMat);
+      }
+    }
+    // Escuela y clínica: edificios reconocibles.
+    const school = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.1), schoolMat);
+    school.position.copy(LOCATION_VECTOR.escuela).add(new THREE.Vector3(-1.8, 0, -0.8));
+    school.position.y = terrainHeight(school.position.x, school.position.z) + 0.45;
+    school.castShadow = true;
+    scene.add(school);
+    const clinic = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.1), clinicMat);
+    clinic.position.copy(LOCATION_VECTOR.clinica).add(new THREE.Vector3(1.8, 0, 0.9));
+    clinic.position.y = terrainHeight(clinic.position.x, clinic.position.z) + 0.5;
+    clinic.castShadow = true;
+    scene.add(clinic);
+    // Ríos, lagos y humedales: agua que sigue el relieve.
+    const rio = LOCATION_VECTOR.rio;
+    const rio2 = LOCATION_VECTOR.rio2;
+    const bosque2 = LOCATION_VECTOR.bosque2;
+    addRiver(
+      scene,
+      [
+        [rio2.x, rio2.z],
+        [bosque2.x + 0.8, bosque2.z + 1.2],
+        [(bosque2.x + rio.x) / 2 - 0.4, (bosque2.z + rio.z) / 2 + 1.0],
+        [rio.x - 0.8, rio.z + 0.8],
+        [rio.x, rio.z],
+      ],
+      0.62,
+      waterMat,
+    );
+    addRiver(
+      scene,
+      [
+        [rio.x, rio.z],
+        [rio.x + 2.4, rio.z - 1.8],
+        [rio.x + 5.0, rio.z - 2.4],
+      ],
+      0.4,
+      waterMat,
+    );
+    addLake(scene, rio2.x + 1.0, rio2.z - 1.2, 1.1, waterMat);
+    addLake(scene, rio.x - 1.4, rio.z + 1.2, 0.72, waterMat);
+    addLake(scene, (rio2.x + bosque2.x) / 2 - 1.0, (rio2.z + bosque2.z) / 2, 0.55, waterMat);
+    // Juncos en las dos orillas y humedales.
+    for (const [loc, count] of [['rio', 10], ['rio2', 8]] as [LocationId, number][]) {
+      const shore = LOCATION_VECTOR[loc];
+      for (let i = 0; i < count; i++) {
+        const a = i * 1.9 + decorRand() * 0.4;
+        const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.65, 4), leafMat);
+        const wx = shore.x + Math.cos(a) * (1.6 + decorRand() * 0.4);
+        const wz = shore.z + Math.sin(a) * (1.6 + decorRand() * 0.4);
+        reed.position.set(wx, terrainHeight(wx, wz) + 0.32, wz);
+        scene.add(reed);
+        registerDecor(reed, 30);
+      }
+    }
+    // Cordillera lejana: montañas con cumbre nevada.
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + 0.3;
+      const mx = Math.cos(a) * (24 + decorRand() * 2.2);
+      const mz = Math.sin(a) * (18 + decorRand() * 2.0);
+      addMountain(
+        scene,
+        mx,
+        mz,
+        4.0 + decorRand() * 3.2,
+        1.8 + decorRand() * 1.1,
+        mountainMat,
+        snowMat,
+      );
+    }
+
+    const locationGroups = new Map<LocationId, THREE.Group>();
+    const locationPickables: THREE.Object3D[] = [];
+    for (const loc of Object.values(LOCATIONS)) {
+      const pos = LOCATION_VECTOR[loc.id];
+      const group = new THREE.Group();
+      group.position.set(pos.x, terrainHeight(pos.x, pos.z) + 0.02, pos.z);
+      const color = new THREE.Color(loc.color);
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.18, 1.32, 0.12, 8),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true }),
+      );
+      base.position.y = 0.06;
+      base.receiveShadow = true;
+      base.userData.locationId = loc.id;
+      group.add(base);
+      locationPickables.push(base);
+      if (loc.id === 'rio') {
+        const water = new THREE.Mesh(
+          new THREE.CircleGeometry(1.45, 20),
+          new THREE.MeshStandardMaterial({ color: 0x3d8fb0, transparent: true, opacity: 0.62, roughness: 0.2, metalness: 0.1 }),
+        );
+        water.rotation.x = -Math.PI / 2;
+        water.position.y = 0.2;
+        group.add(water);
+      }
+      const marker = new THREE.Mesh(
+        new THREE.ConeGeometry(0.17, 0.75, 6),
+        new THREE.MeshStandardMaterial({ color: 0xffd479, emissive: 0x3a2a08, flatShading: true }),
+      );
+      marker.position.y = 0.48;
+      marker.castShadow = true;
+      marker.userData.locationId = loc.id;
+      group.add(marker);
+      locationPickables.push(marker);
+      group.userData.marker = marker;
+      group.add(makeLabel(loc.nombre));
+      scene.add(group);
+      locationGroups.set(loc.id, group);
+    }
+
+    const animalsGroup = new THREE.Group();
+    scene.add(animalsGroup);
+    const views = new Map<string, AnimalView>();
+    const targets = new Map<string, THREE.Vector3>();
+    const speeds = new Map<string, number>();
+    const dying = new Map<string, { started: number; clip: boolean; side: number }>();
+    const DEATH_FALL_MS = 1200;
+    const DEATH_FADE_MS = 600;
+    const DEATH_TOTAL_MS = DEATH_FALL_MS + DEATH_FADE_MS;
+    const assets = createAnimalAssets();
+    const modelLoader = new AnimalModelLoader();
+    let animalShadows = true;
+    let stats: {
+      drawCalls: number;
+      visibleAnimals: number;
+      totalAnimals: number;
+      modelsLoaded: number;
+      lods: [number, number, number, number];
+    } = { drawCalls: 0, visibleAnimals: 0, totalAnimals: 0, modelsLoaded: 0, lods: [0, 0, 0, 0] };
+
+    // Una carga por especie; los animales creados después reutilizan el clon.
+    const attachModel = async (view: AnimalView, animal: Animal, desiredKey: string) => {
+      view.modelKey = desiredKey;
+      view.modelPending = desiredKey;
+      try {
+        for (const url of modelUrlsFor(animal)) {
+          const instance = await modelLoader.instantiate(url);
+          if (!instance) continue;
+          if (views.get(view.animalId) !== view) return;
+          if (view.modelPending !== desiredKey) return; // otra variante tomó el relevo
+          attachAnimalModel(view, animal, instance);
+          return;
+        }
+      } finally {
+        if (view.modelPending === desiredKey) view.modelPending = null;
+      }
+    };
+    for (const species of Object.values(SPECIES)) {
+      if (species.visual.model) void modelLoader.load(species.visual.model);
+    }
+
+    const sync = (nextWorld: World, nextSelectedId: string | null, nextSelectedLocation: LocationId) => {
+      const night = nextWorld.minuto >= 20 * 60 || nextWorld.minuto < 6 * 60;
+      const climate = nextWorld.reglas.clima;
+      const cat = nextWorld.catastrofe?.tipo;
+      const sky = cat === 'incendio' ? 0x2a1008 : cat === 'tormenta' ? 0x101820 : cat === 'sequia' ? 0x2a2a18 : night ? 0x050a18 : climate === 'lluvia' ? 0x1a2a3a : climate === 'sequia' ? 0x2a2a18 : 0x0c1220;
+      scene.background = new THREE.Color(sky);
+      if (scene.fog && scene.fog instanceof THREE.Fog) {
+        scene.fog.color = new THREE.Color(sky);
+        scene.fog.near = climate === 'lluvia' ? 24 : 34;
+        scene.fog.far = climate === 'lluvia' ? 68 : 92;
+      }
+      sun.intensity = night ? 0.35 : climate === 'sequia' ? 1.25 : 1.05;
+      sun.color = new THREE.Color(night ? 0x6688cc : climate === 'frio' ? 0xccddff : 0xfff1d6);
+      if (weather) {
+        weather.visible = climate === 'lluvia' || climate === 'frio' || nextWorld.catastrofe?.tipo === 'tormenta';
+        const material = weather.material as THREE.PointsMaterial;
+        material.color = new THREE.Color(climate === 'frio' ? 0xffffff : 0x88bbff);
+        material.size = climate === 'frio' ? 0.12 : 0.08;
+      }
+      const alive = new Set(nextWorld.animales.filter((a) => a.viva).map((a) => a.id));
+      for (const [id, view] of views) {
+        if (alive.has(id)) continue;
+        // Primero se reproduce la caída/desvanecimiento; la vista se retira
+        // en el bucle de render cuando termina la secuencia.
+        if (!dying.has(id)) {
+          const animal = view.group.userData.animal as Animal | undefined;
+          const clip = animal ? startAnimalDeath(view, animal) : false;
+          dying.set(id, {
+            started: performance.now(),
+            clip,
+            side: hash(id) > 0.5 ? 1 : -1,
+          });
+        }
+      }
+      const counts = new Map<LocationId, number>();
+      for (const animal of nextWorld.animales) {
+        if (!animal.viva) continue;
+        const index = counts.get(animal.ubicacion) ?? 0;
+        counts.set(animal.ubicacion, index + 1);
+        let view = views.get(animal.id);
+        if (!view) {
+          view = createAnimalView(animal, assets);
+          views.set(animal.id, view);
+          animalsGroup.add(view.group);
+          void attachModel(view, animal, modelKeyFor(animal));
+        } else {
+          // La etapa o la salud cambió: cambia a la variante de modelo adecuada.
+          const desired = modelKeyFor(animal);
+          if (view.modelKey !== desired && view.modelPending !== desired) {
+            void attachModel(view, animal, desired);
+          }
+        }
+        targets.set(animal.id, animalPosition(animal, index));
+        speeds.set(animal.id, (1.1 + (animal.genes.velocidad / 100) * 1.5) * (animal.stage === 'cria' ? 0.65 : 1));
+        view.group.userData.animal = animal;
+        view.procedural.parts.ring.visible = animal.id === nextSelectedId;
+      }
+      for (const [id, group] of locationGroups) {
+        const marker = group.userData.marker as THREE.Mesh | undefined;
+        if (marker) {
+          const active = id === nextSelectedLocation;
+          marker.scale.setScalar(active ? 1.45 : 1);
+          const material = marker.material as THREE.MeshStandardMaterial;
+          material.emissiveIntensity = active ? 2 : 1;
+        }
+      }
+      // Con muchas mascotas se desactivan sombras dinámicas para sostener FPS.
+      sun.castShadow = nextWorld.animales.length <= 60;
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0;
+    let downY = 0;
+    let dragging = false;
+    const flyKeys = new Set<string>();
+    const onPointerDown = (event: PointerEvent) => {
+      downX = event.clientX;
+      downY = event.clientY;
+      dragging = true;
+      if (libreRef.current) {
+        camera.rotation.order = 'YXZ';
+        renderer.domElement.style.cursor = 'grabbing';
+      }
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!libreRef.current || !dragging) return;
+      camera.rotation.y -= event.movementX * 0.0025;
+      camera.rotation.x = Math.max(-1.2, Math.min(1.2, camera.rotation.x - event.movementY * 0.0025));
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      dragging = false;
+      renderer.domElement.style.cursor = '';
+      if (Math.hypot(event.clientX - downX, event.clientY - downY) > 6) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const animalHits = raycaster.intersectObjects(animalsGroup.children, true);
+      const hitId = animalHits.map((hit) => findAnimalId(hit.object)).find((id): id is string => id !== null);
+      if (hitId) {
+        const view = views.get(hitId);
+        const species = view?.species ?? 'conejo';
+        if (soundEnabledRef.current) playSpeciesSound(species);
+        onSelectRef.current(hitId);
+        return;
+      }
+      const locationHits = raycaster.intersectObjects(locationPickables, false);
+      const locationId = locationHits[0]?.object.userData.locationId as LocationId | undefined;
+      if (locationId) onSelectLocationRef.current(locationId);
+      else onSelectRef.current(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!libreRef.current) return;
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft'].includes(event.code)) flyKeys.add(event.code);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      flyKeys.delete(event.code);
+    };
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+
+    const resize = () => {
+      const width = container.clientWidth;
+      const height = Math.max(360, container.clientHeight);
+      renderer.setSize(width, height);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    resize();
+
+    let frame = 0;
+    const clock = new THREE.Clock();
+    let decorTick = -1;
+    const flyForward = new THREE.Vector3();
+    const flyRight = new THREE.Vector3();
+    const flyUp = new THREE.Vector3(0, 1, 0);
+    const flyLook = new THREE.Vector3();
+    let wasLibre = false;
+    let fpsFrames = 0;
+    let fpsStart = performance.now();
+    let lastFps = 60;
+    const animate = () => {
+      frame = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+      // Streaming de decorado: lo pequeño se oculta con la distancia.
+      if (t - decorTick > 0.4) {
+        decorTick = t;
+        for (const item of decor) {
+          item.object.visible = camera.position.distanceTo(item.object.position) < item.maxDistance;
+        }
+      }
+      const lodCounts: [number, number, number, number] = [0, 0, 0, 0];
+      for (const [id, view] of views) {
+        const death = dying.get(id);
+        if (death) {
+          const elapsed = performance.now() - death.started;
+          const groundY = terrainHeight(view.group.position.x, view.group.position.z);
+          updateAnimalDeath(view, elapsed, DEATH_FALL_MS, DEATH_FADE_MS, death.clip, death.side, groundY);
+          if (view.model) view.model.animator.update(dt);
+          if (elapsed >= DEATH_TOTAL_MS) {
+            animalsGroup.remove(view.group);
+            disposeAnimalView(view);
+            views.delete(id);
+            targets.delete(id);
+            speeds.delete(id);
+            dying.delete(id);
+          }
+          continue;
+        }
+        const animal = view.group.userData.animal as Animal | undefined;
+        const target = targets.get(id);
+        if (!animal || !target) continue;
+        const group = view.group;
+        const dx = target.x - group.position.x;
+        const dz = target.z - group.position.z;
+        const dist = Math.hypot(dx, dz);
+        const moving = dist > 0.04;
+        if (moving) {
+          const step = Math.min(dist, (speeds.get(id) ?? 1.5) * dt);
+          group.position.x += (dx / dist) * step;
+          group.position.z += (dz / dist) * step;
+          const desired = Math.atan2(dx, dz);
+          let delta = desired - group.rotation.y;
+          while (delta > Math.PI) delta -= Math.PI * 2;
+          while (delta < -Math.PI) delta += Math.PI * 2;
+          group.rotation.y += delta * Math.min(1, dt * 10);
+        }
+        const bob = moving ? Math.abs(Math.sin(t * 9 + hash(id) * 6)) * 0.085 : Math.sin(t * 1.4 + hash(id) * 6) * 0.022;
+        group.position.y = terrainHeight(group.position.x, group.position.z) + 0.32 + bob;
+        // LOD por distancia 3D. Seleccionados y seguidos siempre en LOD 0.
+        const distance = camera.position.distanceTo(group.position);
+        const pinned = id === followIdRef.current || id === selectedIdRef.current;
+        const level = animalLodLevel(distance, pinned);
+        applyAnimalLod(view, level, false, animalShadows);
+        lodCounts[level] += 1;
+        if (!group.visible) continue;
+        view.procedural.parts.shadow.scale.setScalar(moving ? 0.82 : 1);
+        updateAnimalView(view, animal, moving, t, dt);
+      }
+      if (libreRef.current) {
+        const speed = (flyKeys.has('ShiftLeft') ? 10 : 4.5) * dt;
+        camera.getWorldDirection(flyForward);
+        flyForward.y = 0;
+        if (flyForward.lengthSq() < 0.001) flyForward.set(0, 0, -1);
+        flyForward.normalize();
+        flyRight.crossVectors(flyForward, flyUp).normalize();
+        if (flyKeys.has('KeyW')) camera.position.addScaledVector(flyForward, speed);
+        if (flyKeys.has('KeyS')) camera.position.addScaledVector(flyForward, -speed);
+        if (flyKeys.has('KeyD')) camera.position.addScaledVector(flyRight, speed);
+        if (flyKeys.has('KeyA')) camera.position.addScaledVector(flyRight, -speed);
+        if (flyKeys.has('KeyE')) camera.position.y += speed;
+        if (flyKeys.has('KeyQ')) camera.position.y -= speed;
+      }
+      const followTargetId = followIdRef.current;
+      if (followTargetId) {
+        const followed = views.get(followTargetId)?.group;
+        if (followed) {
+          const focus = new THREE.Vector3(followed.position.x, 0.4, followed.position.z);
+          controls.target.lerp(focus, 0.08);
+          const desiredCamera = focus.clone().add(new THREE.Vector3(0, 11, 13));
+          camera.position.lerp(desiredCamera, 0.05);
+        }
+      }
+      if (weather?.visible) {
+        const positions = weather.geometry.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < positions.count; i++) {
+          let y = positions.getY(i) - 0.12;
+          if (y < 0) y = 18;
+          positions.setY(i, y);
+        }
+        positions.needsUpdate = true;
+      }
+      if (wasLibre && !libreRef.current) {
+        camera.getWorldDirection(flyLook);
+        controls.target.copy(camera.position).addScaledVector(flyLook, 10);
+      }
+      wasLibre = libreRef.current;
+      controls.enabled = !libreRef.current;
+      if (!libreRef.current) {
+        controls.autoRotate = cineRef.current && !followIdRef.current;
+        controls.update();
+      }
+      // Colisión simple de cámara con el terreno: nunca atraviesa el suelo.
+      const ground = terrainHeight(camera.position.x, camera.position.z);
+      if (camera.position.y < ground + 1.2) camera.position.y = ground + 1.2;
+      renderer.render(scene, camera);
+
+      fpsFrames += 1;
+      const now = performance.now();
+      if (now - fpsStart >= 1000) {
+        lastFps = Math.round((fpsFrames * 1000) / (now - fpsStart));
+        onFpsRef.current?.(lastFps);
+        let visibleAnimals = 0;
+        let modelsLoaded = 0;
+        for (const view of views.values()) {
+          if (view.group.visible) visibleAnimals += 1;
+          if (view.model) modelsLoaded += 1;
+        }
+        stats = {
+          drawCalls: renderer.info.render.calls,
+          visibleAnimals,
+          totalAnimals: views.size,
+          modelsLoaded,
+          lods: [...lodCounts] as [number, number, number, number],
+        };
+        onStatsRef.current?.(stats);
+        // Presupuesto: con muchas llamadas se quitan las sombras de animales,
+        // pero el terreno y los edificios conservan las suyas.
+        if (stats.drawCalls > 500) animalShadows = false;
+        // Calidad adaptativa: baja la resolución interna si cuesta mantener 60.
+        if (lastFps < 48 && pixelRatio > 1) {
+          pixelRatio = Math.max(1, pixelRatio - 0.25);
+          renderer.setPixelRatio(pixelRatio);
+        } else if (lastFps > 58 && pixelRatio < maxPixelRatio) {
+          pixelRatio = Math.min(maxPixelRatio, pixelRatio + 0.25);
+          renderer.setPixelRatio(pixelRatio);
+        }
+        fpsFrames = 0;
+        fpsStart = now;
+      }
+    };
+    animate();
+
+    const dispose = () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      controls.dispose();
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        mesh.geometry?.dispose?.();
+        const material = mesh.material;
+        if (Array.isArray(material)) material.forEach((m) => m.dispose());
+        else material?.dispose?.();
+        const sprite = obj as THREE.Sprite;
+        if (sprite.isSprite) sprite.material.map?.dispose();
+      });
+      for (const view of views.values()) disposeAnimalView(view);
+      views.clear();
+      disposeProceduralAssets(assets);
+      modelLoader.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+    handleRef.current = { sync, dispose };
+
+    return () => {
+      handleRef.current?.dispose();
+      handleRef.current = null;
+    };
+  }, [world.seed]);
+
+  useEffect(() => {
+    handleRef.current?.sync(world, selectedId, selectedLocation);
+  }, [world, selectedId, selectedLocation]);
+
+  return <div ref={containerRef} className="world-3d" aria-label="Vista 3D del mundo" />;
+}

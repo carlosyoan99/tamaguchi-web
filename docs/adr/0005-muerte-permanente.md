@@ -7,4 +7,3 @@
   memorial (v0.4.0).
 - **Consecuencias**: el jugador asume la pérdida; el memorial preserva la
   historia.
-EOF

@@ -7,4 +7,3 @@
   cerebro y añade modo de visualización.
 - **Consecuencias**: sin pérdida de partida entre versiones; Dexie a partir de
   v0.4.0.
-EOF

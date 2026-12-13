@@ -1,4 +1,4 @@
-const CACHE = 'tamaguchi-v0.3.1';
+const CACHE = 'tamaguchi-v1.2.3';
 const ASSETS = [
   './',
   './index.html',
@@ -39,4 +39,3 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
-EOF

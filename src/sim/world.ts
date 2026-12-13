@@ -1,0 +1,1578 @@
+import { mulberry32, type Rng } from './rng';
+import { BRAIN_OUTPUTS, createBrain, evaluateBrain, inheritBrain, mutateBrain, trainBrain } from './neural';
+import { findRoute3D } from './navmesh';
+import { perceive, countPerceived } from './perception';
+import { animalPosition3D } from './map3d';
+import { DEFAULT_RULES, LOCATIONS, LOCATION_LIST, SPECIES, SPECIES_LIST } from './catalog';
+import type {
+  Animal,
+  CatastropheType,
+  CreateAnimalOptions,
+  DecisionRecord,
+  Genes,
+  LocationId,
+  Memory,
+  Needs,
+  Personality,
+  Relationship,
+  Season,
+  SimActionId,
+  SimRole,
+  SimStage,
+  Skills,
+  SpeciesId,
+  TickSummary,
+  World,
+  WorldEvent,
+} from './types';
+
+export const MAX_WORLD_MINUTES_PER_TICK = 1440 * 7;
+export const MAX_MEMORY = 8;
+export const MAX_EVENTS = 60;
+
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+const clamp100 = (v: number) => clamp(v, 0, 100);
+const clampRel = (v: number) => clamp(v, -100, 100);
+const round1 = (v: number) => Math.round(v * 10) / 10;
+
+function pick<T>(rng: Rng, arr: T[]): T {
+  return arr[Math.floor(rng() * arr.length) % arr.length];
+}
+
+export function seasonFor(dia: number): Season {
+  const index = Math.floor((Math.max(1, dia) - 1) / 12) % 4;
+  return (['primavera', 'verano', 'otono', 'invierno'] as Season[])[index];
+}
+
+export function stageFor(edadDias: number, species: SpeciesId): SimStage {
+  const esperanza = SPECIES[species].esperanzaDias;
+  if (edadDias < 5) return 'cria';
+  if (edadDias < 15) return 'juvenil';
+  if (edadDias < esperanza * 0.8) return 'adulto';
+  return 'anciano';
+}
+
+function defaultRelationship(): Relationship {
+  return { afecto: 0, confianza: 0, miedo: 0, atraccion: 0, rencor: 0, familiaridad: 0 };
+}
+
+function emptyNeeds(rng: Rng): Needs {
+  return {
+    hambre: 10 + rng() * 25,
+    sed: 10 + rng() * 25,
+    sueno: 10 + rng() * 25,
+    seguridad: 10 + rng() * 20,
+    social: 10 + rng() * 25,
+    higiene: 5 + rng() * 20,
+  };
+}
+
+function mutate(base: number, rng: Rng, amount: number): number {
+  return clamp100(base + (rng() * 2 - 1) * amount);
+}
+
+function makeSkills(rng: Rng, age: number, stage: SimStage): Skills {
+  const experience = stage === 'cria' ? 0.2 : stage === 'juvenil' ? 0.55 : stage === 'anciano' ? 1.15 : 1;
+  const base = Math.min(1, age / 30) * experience;
+  return {
+    recoleccion: round1(mutate(8 + base * 50, rng, 12)),
+    caza: round1(mutate(5 + base * 45, rng, 15)),
+    construccion: round1(mutate(5 + base * 40, rng, 15)),
+    medicina: round1(mutate(3 + base * 30, rng, 10)),
+    ensenanza: round1(mutate(3 + base * 30, rng, 10)),
+    combate: round1(mutate(5 + base * 45, rng, 15)),
+    mediacion: round1(mutate(3 + base * 30, rng, 10)),
+  };
+}
+
+function makeGenes(rng: Rng, species: SpeciesId): Genes {
+  const base = SPECIES[species].genes;
+  return {
+    velocidad: round1(mutate(base.velocidad, rng, 10)),
+    fuerza: round1(mutate(base.fuerza, rng, 10)),
+    resistencia: round1(mutate(base.resistencia, rng, 10)),
+    fertilidad: round1(mutate(base.fertilidad, rng, 8)),
+    longevidad: round1(mutate(base.longevidad, rng, 8)),
+    salud: round1(mutate(base.salud, rng, 8)),
+    temperamento: round1(mutate(base.temperamento, rng, 12)),
+  };
+}
+
+function makePersonality(rng: Rng, species: SpeciesId): Personality {
+  const base = SPECIES[species].personalidad;
+  return {
+    curiosidad: round1(mutate(base.curiosidad, rng, 12)),
+    sociabilidad: round1(mutate(base.sociabilidad, rng, 12)),
+    agresividad: round1(mutate(base.agresividad, rng, 12)),
+    empatia: round1(mutate(base.empatia, rng, 12)),
+    prudencia: round1(mutate(base.prudencia, rng, 12)),
+    diligencia: round1(mutate(base.diligencia, rng, 12)),
+  };
+}
+
+function assignRole(animal: Animal, rng: Rng): SimRole {
+  const roles = SPECIES[animal.especie].roles;
+  if (animal.stage === 'cria') return 'ninguno';
+  if (animal.stage === 'juvenil' && roles.includes('aprendiz')) return 'aprendiz';
+  const skillBest = (
+    [
+      ['medico', animal.habilidades.medicina],
+      ['maestro', animal.habilidades.ensenanza],
+      ['constructor', animal.habilidades.construccion],
+      ['recolector', animal.habilidades.recoleccion],
+      ['cazador', animal.habilidades.caza],
+      ['mediador', animal.habilidades.mediacion],
+      ['guardian', animal.habilidades.combate],
+    ] as [SimRole, number][]
+  )
+    .filter(([role]) => roles.includes(role))
+    .sort((a, b) => b[1] - a[1]);
+  if (skillBest.length && rng() < 0.85) return skillBest[0][0];
+  return pick(rng, roles);
+}
+
+function animalName(world: World, species: SpeciesId, rng: Rng): string {
+  const base = pick(rng, SPECIES[species].nombres).trim();
+  const used = new Set(world.animales.map((a) => a.nombre));
+  if (!used.has(base)) return base;
+  for (let i = 2; i < 40; i++) {
+    const candidate = `${base} ${i}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `${base} ${world.siguienteId}`;
+}
+
+export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: Rng): Animal {
+  const species = opts.especie ?? pick(rng, SPECIES_LIST).id;
+  const sexo = opts.sexo ?? (rng() < 0.5 ? 'm' : 'f');
+  const edadDias = Math.max(0, opts.edadDias ?? rng() * SPECIES[species].esperanzaDias * 0.6);
+  const stage = stageFor(edadDias, species);
+  const id = `animal-${world.siguienteId++}`;
+  const location = opts.ubicacion ?? pick(rng, LOCATION_LIST).id;
+  const animal: Animal = {
+    id,
+    nombre: opts.nombre ?? animalName(world, species, rng),
+    especie: species,
+    sexo,
+    edadDias: round1(edadDias),
+    stage,
+    rol: opts.rol ?? 'ninguno',
+    genes: makeGenes(rng, species),
+    personalidad: makePersonality(rng, species),
+    necesidades: emptyNeeds(rng),
+    salud: {
+      vida: 80 + rng() * 20,
+      fatiga: rng() * 20,
+      heridas: 0,
+      infeccion: 0,
+      dolor: 0,
+      embarazoDias: 0,
+    },
+    habilidades: makeSkills(rng, edadDias, stage),
+    inventario: { comida: rng() < 0.5 ? 1 : 0, materiales: 0, medicina: rng() < 0.2 ? 1 : 0 },
+    relaciones: {},
+    memoria: [],
+    reputacion: 0,
+    parejaId: null,
+    padresIds: opts.padresIds ?? [],
+    hijosIds: [],
+    hogar: location,
+    ubicacion: location,
+    accion: null,
+    accionRestante: 0,
+    objetivoId: null,
+    viva: true,
+    causaMuerte: null,
+    ultimaDecision: null,
+    plan: null,
+    reputacionLocal: {},
+    cerebro: createBrain(rng),
+    aprendizaje: {
+      pending: null,
+      totalUpdates: 0,
+      totalReward: 0,
+      averageReward: 0,
+      learningRate: 0.02,
+      fitness: 0,
+    },
+  };
+  if (animal.rol === 'ninguno') animal.rol = assignRole(animal, rng);
+  return animal;
+}
+
+function linkInitialRelationships(world: World, rng: Rng): void {
+  for (const a of world.animales) {
+    for (const b of world.animales) {
+      if (a.id >= b.id) continue;
+      const mismaEspecie = a.especie === b.especie;
+      const familiaridad = mismaEspecie ? 10 + rng() * 25 : rng() * 8;
+      const afecto = mismaEspecie ? rng() * 12 : 0;
+      a.relaciones[b.id] = { ...defaultRelationship(), familiaridad, afecto };
+      b.relaciones[a.id] = { ...defaultRelationship(), familiaridad, afecto };
+    }
+  }
+}
+
+export function createWorld(seed: number, count = 24): World {
+  const world: World = {
+    version: 2,
+    seed: seed >>> 0,
+    dia: 1,
+    minuto: 6 * 60,
+    estacion: 'primavera',
+    catastrofe: null,
+    almacen: { comida: 40, materiales: 30, medicina: 10 },
+    animales: [],
+    eventos: [],
+    reglas: { ...DEFAULT_RULES },
+    pausado: false,
+    velocidad: 1,
+    siguienteId: 1,
+    refugio: 20,
+  };
+  const rng = mulberry32(world.seed);
+  const species = SPECIES_LIST.map((s) => s.id);
+  for (let i = 0; i < Math.max(0, Math.floor(count)); i++) {
+    const sp = species[i % species.length];
+    const animal = createAnimal(world, { especie: sp }, rng);
+    // Garantiza una población inicial con adultos y ambos sexos.
+    if (i < species.length) {
+      animal.edadDias = 16 + rng() * 10;
+      animal.stage = stageFor(animal.edadDias, sp);
+      animal.sexo = i % 2 === 0 ? 'f' : 'm';
+      animal.habilidades = makeSkills(rng, animal.edadDias, animal.stage);
+      animal.rol = assignRole(animal, rng);
+    }
+    world.animales.push(animal);
+  }
+  linkInitialRelationships(world, rng);
+  logEvent(world, 'mundo', `El mundo despierta con ${world.animales.length} animales.`);
+  return world;
+}
+
+export function rel(a: Animal, b: Animal): Relationship {
+  const existing = a.relaciones[b.id];
+  if (existing) return existing;
+  const created = defaultRelationship();
+  a.relaciones[b.id] = created;
+  return created;
+}
+
+function updateRel(a: Animal, b: Animal, delta: Partial<Relationship>): void {
+  const ab = rel(a, b);
+  const ba = rel(b, a);
+  for (const key of Object.keys(delta) as (keyof Relationship)[]) {
+    const value = delta[key] ?? 0;
+    ab[key] = key === 'familiaridad' ? clamp100(ab[key] + value) : clampRel(ab[key] + value);
+    ba[key] = key === 'familiaridad' ? clamp100(ba[key] + value) : clampRel(ba[key] + value);
+  }
+}
+
+export function remember(animal: Animal, world: World, memory: Omit<Memory, 'dia'>): void {
+  const pos = animalPosition3D(animal);
+  animal.memoria.push({ dia: world.dia, ...memory, posicion: [pos.x, pos.y, pos.z] });
+  if (animal.memoria.length > MAX_MEMORY) animal.memoria.splice(0, animal.memoria.length - MAX_MEMORY);
+}
+
+/** Propaga un rumor entre animales en la misma locación. */
+export function spreadRumor(world: World, source: Animal, subjectId: string, impacto: number, texto: string): void {
+  if (!subjectId || subjectId === source.id) return;
+  for (const witness of world.animales) {
+    if (!witness.viva || witness.id === source.id) continue;
+    if (!perceive(source, witness).aware) continue;
+    witness.reputacionLocal = witness.reputacionLocal ?? {};
+    const prev = witness.reputacionLocal[subjectId] ?? 0;
+    witness.reputacionLocal[subjectId] = clampRel(prev + impacto);
+    if (Math.abs(impacto) >= 4) {
+      remember(witness, world, {
+        tipo: 'rumor',
+        conId: subjectId,
+        texto: `${source.nombre} dice: ${texto}`,
+        impacto: impacto > 0 ? 1 : -1,
+      });
+    }
+  }
+}
+
+export function logEvent(world: World, tipo: WorldEvent['tipo'], texto: string): void {
+  world.eventos.push({ dia: world.dia, minuto: world.minuto, tipo, texto });
+  if (world.eventos.length > MAX_EVENTS) {
+    world.eventos.splice(0, world.eventos.length - MAX_EVENTS);
+  }
+}
+
+function living(world: World): Animal[] {
+  return world.animales.filter((a) => a.viva);
+}
+
+export function isAdult(animal: Animal): boolean {
+  return animal.stage === 'adulto' || animal.stage === 'anciano';
+}
+
+export function isRelated(a: Animal, b: Animal): boolean {
+  if (a.id === b.id) return true;
+  if (a.padresIds.includes(b.id) || b.padresIds.includes(a.id)) return true;
+  return a.padresIds.some((p) => b.padresIds.includes(p));
+}
+
+export function areRelated(a: Animal, b: Animal): boolean {
+  return isRelated(a, b);
+}
+
+export type SocialState =
+  | 'pareja'
+  | 'familia'
+  | 'enemigo'
+  | 'rival'
+  | 'exiliado'
+  | 'aprendiz'
+  | 'mentor'
+  | 'mejor_amigo'
+  | 'amigo'
+  | 'conocido'
+  | 'neutral';
+
+/** Estado social legible a partir de los números y la memoria. */
+export function relationshipState(a: Animal, b: Animal): SocialState {
+  const r = rel(a, b);
+  if (a.parejaId === b.id && b.parejaId === a.id) return 'pareja';
+  if (isRelated(a, b)) return 'familia';
+  if (r.rencor >= 60) return 'enemigo';
+  if (a.reputacion <= -60 && r.afecto <= -30) return 'exiliado';
+  if (r.rencor >= 25) return 'rival';
+  if (a.memoria.some((m) => m.tipo === 'aprendizaje' && m.conId === b.id)) return 'aprendiz';
+  if (b.memoria.some((m) => m.tipo === 'aprendizaje' && m.conId === a.id)) return 'mentor';
+  if (r.afecto >= 60 && r.confianza >= 40) return 'mejor_amigo';
+  if (r.afecto >= 25) return 'amigo';
+  if (r.familiaridad >= 20) return 'conocido';
+  return 'neutral';
+}
+
+function distanceLocation(a: LocationId, b: LocationId): number {
+  const la = LOCATIONS[a];
+  const lb = LOCATIONS[b];
+  return Math.hypot(la.x - lb.x, la.y - lb.y);
+}
+
+function nearest(_world: World, animal: Animal, candidates: Animal[]): Animal | null {
+  if (!candidates.length) return null;
+  return [...candidates].sort((a, b) => {
+    const da = distanceLocation(animal.ubicacion, a.ubicacion);
+    const db = distanceLocation(animal.ubicacion, b.ubicacion);
+    return da - db || a.id.localeCompare(b.id);
+  })[0];
+}
+
+function findMate(world: World, animal: Animal): Animal | null {
+  if (!isAdult(animal) || animal.salud.embarazoDias > 0) return null;
+  const candidates = living(world).filter(
+    (other) =>
+      other.id !== animal.id &&
+      other.sexo !== animal.sexo &&
+      isAdult(other) &&
+      other.salud.embarazoDias === 0 &&
+      !isRelated(animal, other),
+  );
+  return nearest(world, animal, candidates);
+}
+
+function findInjured(world: World, animal: Animal): Animal | null {
+  return nearest(
+    world,
+    animal,
+    living(world).filter(
+      (other) =>
+        other.id !== animal.id &&
+        (other.salud.heridas > 25 || other.salud.infeccion > 20 || other.salud.vida < 60),
+    ),
+  );
+}
+
+function findYoung(world: World, animal: Animal): Animal | null {
+  return nearest(
+    world,
+    animal,
+    living(world).filter((other) => other.id !== animal.id && other.stage === 'cria'),
+  );
+}
+
+function findStudent(world: World, animal: Animal): Animal | null {
+  return nearest(
+    world,
+    animal,
+    living(world).filter(
+      (other) =>
+        other.id !== animal.id &&
+        (other.stage === 'cria' || other.stage === 'juvenil') &&
+        !isRelated(animal, other),
+    ),
+  );
+}
+
+function findRival(world: World, animal: Animal): Animal | null {
+  const candidates = living(world).filter((other) => {
+    if (other.id === animal.id) return false;
+    const r = rel(animal, other);
+    return r.rencor >= 30 || r.miedo >= 40;
+  });
+  return nearest(world, animal, candidates);
+}
+
+function findThiefTarget(world: World, animal: Animal): Animal | null {
+  return nearest(
+    world,
+    animal,
+    living(world).filter(
+      (other) => other.id !== animal.id && other.inventario.comida > 0 && other.ubicacion === animal.ubicacion,
+    ),
+  );
+}
+
+function foodAvailable(world: World, animal: Animal): boolean {
+  if (animal.inventario.comida > 0) return true;
+  const loc = LOCATIONS[animal.ubicacion];
+  const scarcity = world.reglas.escasez / 100;
+  const expected = loc.recursos.comida * (1 - scarcity);
+  return expected > 25 && (animal.especie === 'conejo' || animal.especie === 'ciervo' || animal.especie === 'castor');
+}
+
+function actionDuration(action: SimActionId): number {
+  switch (action) {
+    case 'dormir':
+      return 30;
+    case 'descansar':
+      return 12;
+    case 'recolectar':
+    case 'construir':
+    case 'explorar':
+      return 7;
+    case 'cazar':
+      return 8;
+    case 'socializar':
+    case 'jugar':
+    case 'cuidar':
+    case 'curar':
+    case 'ensenar':
+    case 'cortejar':
+    case 'intercambiar':
+    case 'esconderse':
+    case 'defender':
+    case 'pedir_ayuda':
+    case 'mediar':
+      return 5;
+    case 'comer':
+    case 'beber':
+    case 'pelear':
+    case 'robar':
+      return 2;
+    default:
+      return 3;
+  }
+}
+
+function actionLocation(world: World, animal: Animal, action: SimActionId, target: Animal | null): LocationId {
+  switch (action) {
+    case 'beber':
+      return 'rio';
+    case 'dormir':
+      return animal.hogar === 'cueva' ? 'cueva' : 'cueva';
+    case 'recolectar':
+      return animal.especie === 'castor' ? 'rio' : 'bosque';
+    case 'cazar':
+      return 'caza';
+    case 'construir':
+      return 'aldea';
+    case 'socializar':
+    case 'jugar':
+      return target?.ubicacion ?? 'aldea';
+    case 'ensenar':
+      return target?.ubicacion ?? 'escuela';
+    case 'cuidar':
+      return target?.ubicacion ?? 'clinica';
+    case 'curar':
+      return target?.ubicacion ?? 'clinica';
+    case 'intercambiar':
+      return 'mercado';
+    case 'esconderse':
+      return animal.ubicacion === 'bosque' || animal.ubicacion === 'cueva' || animal.ubicacion === 'caza'
+        ? animal.ubicacion
+        : 'cueva';
+    case 'defender':
+      return animal.ubicacion === 'caza' || animal.ubicacion === 'aldea' ? animal.ubicacion : 'caza';
+    case 'pedir_ayuda':
+      return animal.ubicacion;
+    case 'mediar':
+      return animal.ubicacion === 'aldea' || animal.ubicacion === 'escuela' ? animal.ubicacion : 'escuela';
+    case 'cortejar':
+      return 'pradera';
+    case 'pelear':
+    case 'robar':
+      return target?.ubicacion ?? animal.ubicacion;
+    case 'explorar':
+      return LOCATION_LIST[Math.floor((world.dia + animal.edadDias) % LOCATION_LIST.length)].id;
+    default:
+      return animal.ubicacion;
+  }
+}
+
+function targetFor(world: World, animal: Animal, action: SimActionId): Animal | null {
+  switch (action) {
+    case 'socializar':
+    case 'jugar':
+      return nearest(
+        world,
+        animal,
+        living(world).filter((other) => other.id !== animal.id && other.stage !== 'cria'),
+      );
+    case 'cuidar':
+      return findInjured(world, animal) ?? findYoung(world, animal);
+    case 'curar':
+      return animal.salud.heridas > 20 || animal.salud.vida < 70
+        ? animal
+        : findInjured(world, animal);
+    case 'ensenar':
+      return findStudent(world, animal);
+    case 'cortejar':
+      return findMate(world, animal);
+    case 'pelear':
+      return findRival(world, animal);
+    case 'robar':
+      return findThiefTarget(world, animal);
+    default:
+      return null;
+  }
+}
+
+interface Candidate {
+  action: SimActionId;
+  target: Animal | null;
+  score: number;
+}
+
+function candidate(_animal: Animal, action: SimActionId, score: number, target: Animal | null = null): Candidate {
+  return { action, target, score: Math.max(0, score) };
+}
+
+/** Puntúa todas las acciones disponibles. Exportado para el inspector y tests. */
+/** Entradas de la red neuronal: necesidades, salud, personalidad y noche. */
+export function brainInputsFor(world: World, animal: Animal): number[] {
+  const n = animal.necesidades;
+  const h = animal.salud;
+  const p = animal.personalidad;
+  const night = world.minuto >= 20 * 60 || world.minuto < 6 * 60;
+  const perceived = countPerceived(animal, world.animales).visible;
+  const resources = Math.min(1, (animal.inventario.comida + animal.inventario.materiales + animal.inventario.medicina) / 5);
+  const risk = LOCATIONS[animal.ubicacion].riesgo;
+  const recentMemory = animal.memoria.length > 0
+    ? clamp01(animal.memoria[animal.memoria.length - 1].impacto / 10 + 0.5)
+    : 0.5;
+  return [
+    n.hambre / 100,
+    n.sed / 100,
+    n.sueno / 100,
+    n.seguridad / 100,
+    n.social / 100,
+    h.vida / 100,
+    p.curiosidad / 100,
+    p.agresividad / 100,
+    p.sociabilidad / 100,
+    night ? 1 : 0,
+    h.fatiga / 100,
+    h.dolor / 100,
+    h.heridas / 100,
+    p.empatia / 100,
+    p.prudencia / 100,
+    p.diligencia / 100,
+    resources,
+    Math.min(1, risk * 2),
+    Math.min(1, perceived / 10),
+    recentMemory,
+  ];
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+export function scoreActions(world: World, animal: Animal): Candidate[] {
+  const n = animal.necesidades;
+  const p = animal.personalidad;
+  const s = animal.habilidades;
+  const h = animal.salud;
+  const scarcity = world.reglas.escasez / 100;
+  const violence = world.reglas.agresividad / 100;
+  const night = world.minuto >= 20 * 60 || world.minuto < 6 * 60;
+  const list: Candidate[] = [];
+
+  if (foodAvailable(world, animal)) {
+    list.push(candidate(animal, 'comer', n.hambre * 1.55 + (animal.inventario.comida > 0 ? 18 : 8)));
+  }
+  list.push(candidate(animal, 'beber', n.sed * 1.6 + (animal.ubicacion === 'rio' ? 12 : 0)));
+  list.push(
+    candidate(
+      animal,
+      'dormir',
+      n.sueno * 1.2 + h.fatiga * 0.55 + (animal.ubicacion === 'cueva' ? 10 : 0) - n.seguridad * 0.25 + (night ? 25 : 0),
+    ),
+  );
+  list.push(candidate(animal, 'descansar', h.fatiga * 0.45 + h.heridas * 0.7 + (100 - h.vida) * 0.3));
+
+  if (animal.especie !== 'lobo' && animal.especie !== 'buho') {
+    list.push(
+      candidate(
+        animal,
+        'recolectar',
+        14 + p.diligencia * 0.2 + s.recoleccion * 0.22 + scarcity * 28 - n.hambre * 0.18,
+      ),
+    );
+  }
+  if (SPECIES[animal.especie].dieta !== 'herbivoro') {
+    list.push(
+      candidate(
+        animal,
+        'cazar',
+        10 + p.agresividad * 0.2 + s.caza * 0.28 + n.hambre * 0.3 + scarcity * 20 - h.heridas * 0.3,
+      ),
+    );
+  }
+  list.push(
+    candidate(
+      animal,
+      'construir',
+      world.refugio < 85 ? 8 + p.diligencia * 0.2 + s.construccion * 0.22 : 2,
+      null,
+    ),
+  );
+
+  const socialTarget = targetFor(world, animal, 'socializar');
+  if (socialTarget) {
+    list.push(candidate(animal, 'socializar', n.social * 1.15 + p.sociabilidad * 0.28, socialTarget));
+    list.push(candidate(animal, 'jugar', n.social * 0.75 + p.sociabilidad * 0.2 + (100 - h.fatiga) * 0.1, socialTarget));
+  }
+  const careTarget = targetFor(world, animal, 'cuidar');
+  if (careTarget) {
+    list.push(candidate(animal, 'cuidar', 18 + p.empatia * 0.42 + n.social * 0.12, careTarget));
+  }
+  const healTarget = targetFor(world, animal, 'curar');
+  if (healTarget) {
+    list.push(
+      candidate(
+        animal,
+        'curar',
+        (animal.inventario.medicina > 0 ? 12 : 0) + p.empatia * 0.25 + s.medicina * 0.4 + (healTarget === animal ? h.heridas * 0.5 : 12),
+        healTarget,
+      ),
+    );
+  }
+  const student = targetFor(world, animal, 'ensenar');
+  if (student && s.ensenanza > 20) {
+    list.push(candidate(animal, 'ensenar', 8 + s.ensenanza * 0.3 + p.empatia * 0.15, student));
+  }
+  const mate = targetFor(world, animal, 'cortejar');
+  if (mate) {
+    const r = rel(animal, mate);
+    list.push(
+      candidate(
+        animal,
+        'cortejar',
+        6 + r.atraccion * 0.5 + r.afecto * 0.2 + n.social * 0.25 + (world.reglas.natalidad / 100) * 10,
+        mate,
+      ),
+    );
+  }
+  const rival = targetFor(world, animal, 'pelear');
+  if (rival) {
+    const r = rel(animal, rival);
+    list.push(candidate(animal, 'pelear', 8 + p.agresividad * 0.3 + s.combate * 0.2 + r.rencor * 0.35 + violence * 25 - p.prudencia * 0.15, rival));
+  }
+  const thiefTarget = targetFor(world, animal, 'robar');
+  if (thiefTarget && n.hambre > 45) {
+    list.push(
+      candidate(
+        animal,
+        'robar',
+        10 + n.hambre * 0.3 + (100 - p.empatia) * 0.15 + scarcity * 15 - p.prudencia * 0.2,
+        thiefTarget,
+      ),
+    );
+  }
+  if (animal.inventario.comida > 1 || animal.inventario.materiales > 1 || animal.inventario.medicina > 0) {
+    list.push(
+      candidate(
+        animal,
+        'intercambiar',
+        5 + p.diligencia * 0.18 + p.sociabilidad * 0.12 + (animal.ubicacion === 'mercado' ? 8 : 0),
+      ),
+    );
+  }
+  // Esconderse: útil con riesgo o miedo.
+  if (LOCATIONS[animal.ubicacion].riesgo > 0.15 || n.seguridad > 55) {
+    list.push(
+      candidate(
+        animal,
+        'esconderse',
+        6 + (100 - n.seguridad) * 0.35 + p.prudencia * 0.2 - p.agresividad * 0.1,
+      ),
+    );
+  }
+  // Defender: roles guardian/cazador o territorio con riesgo.
+  if (animal.rol === 'guardian' || animal.rol === 'cazador' || animal.ubicacion === 'caza') {
+    list.push(
+      candidate(
+        animal,
+        'defender',
+        5 + s.combate * 0.3 + p.agresividad * 0.2 + LOCATIONS[animal.ubicacion].riesgo * 20,
+      ),
+    );
+  }
+  // Pedir ayuda: si está herido o enfermo y hay alguien empático cerca.
+  const helper = world.animales.find(
+    (other) =>
+      other.id !== animal.id &&
+      other.viva &&
+      other.ubicacion === animal.ubicacion &&
+      other.personalidad.empatia > 40 &&
+      other.salud.vida > 60,
+  );
+  if (helper && (animal.salud.vida < 70 || animal.salud.heridas > 15 || animal.salud.infeccion > 15)) {
+    list.push(candidate(animal, 'pedir_ayuda', 14 + (100 - animal.salud.vida) * 0.45, helper));
+  }
+  // Mediar: si hay conflicto en la misma locación.
+  const rivalForMediation = world.animales.find(
+    (other) =>
+      other.id !== animal.id &&
+      other.viva &&
+      other.ubicacion === animal.ubicacion &&
+      (rel(animal, other).rencor > 20 || other.relaciones[animal.id]?.rencor > 20) &&
+      s.mediacion > 20,
+  );
+  if (rivalForMediation) {
+    list.push(candidate(animal, 'mediar', 7 + s.mediacion * 0.35 + p.empatia * 0.2, rivalForMediation));
+  }
+  list.push(candidate(animal, 'explorar', 8 + p.curiosidad * 0.32 + (100 - n.seguridad) * 0.08 - (night ? 18 : 0)));
+  list.push(candidate(animal, 'deambular', 3 + p.curiosidad * 0.08));
+
+  // Cada animal tiene su propia red neuronal. Sus salidas sesgan la utilidad
+  // sin sustituir las necesidades ni las relaciones.
+  const brainOutputs = evaluateBrain(animal.cerebro, brainInputsFor(world, animal));
+  const biased = list.map((item) => {
+    const index = BRAIN_OUTPUTS.indexOf(item.action as (typeof BRAIN_OUTPUTS)[number]);
+    return index >= 0 ? { ...item, score: item.score + (brainOutputs[index] ?? 0) * 10 } : item;
+  });
+
+  return biased.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
+}
+
+function chooseAction(world: World, animal: Animal, rng: Rng): Candidate {
+  const scores = scoreActions(world, animal);
+  // Ruido pequeño para evitar rutinas idénticas sin perder determinismo.
+  const jittered = scores.map((c, i) => ({ ...c, score: c.score + rng() * 3 - i * 0.001 }));
+  jittered.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
+  return jittered[0] ?? { action: 'deambular', target: null, score: 0 };
+}
+
+function startAction(world: World, animal: Animal, action: SimActionId, target: Animal | null): void {
+  const destination = actionLocation(world, animal, action, target);
+  const route = findRoute3D(animal.ubicacion, destination, animal.especie);
+  animal.objetivoId = target?.id ?? null;
+  if (route.length <= 1) {
+    animal.accion = action;
+    animal.accionRestante = actionDuration(action);
+    animal.plan = null;
+    if (action === 'dormir') animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad - 10);
+  } else {
+    // Plan de varios pasos: viaja por las locaciones intermedias antes de actuar.
+    animal.plan = { accion: action, objetivoId: target?.id ?? null, ruta: route.slice(1) };
+    animal.accion = 'deambular';
+    animal.accionRestante = 1;
+  }
+}
+
+function consumeFood(animal: Animal): boolean {
+  if (animal.inventario.comida <= 0) return false;
+  animal.inventario.comida -= 1;
+  return true;
+}
+
+function finishAction(world: World, animal: Animal, rng: Rng): void {
+  const action = animal.accion;
+  if (!action) return;
+  const target = animal.objetivoId ? world.animales.find((a) => a.id === animal.objetivoId) : null;
+  const s = animal.habilidades;
+
+  switch (action) {
+    case 'comer': {
+      if (consumeFood(animal)) {
+        animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 55);
+        animal.necesidades.higiene = clamp100(animal.necesidades.higiene + 2);
+        remember(animal, world, { tipo: 'comida', texto: 'Comió de su reserva.', impacto: 1 });
+      } else if (foodAvailable(world, animal)) {
+        animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 40);
+      } else {
+        animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 4);
+        remember(animal, world, { tipo: 'hambre', texto: 'Buscó comida y no encontró.', impacto: -2 });
+      }
+      break;
+    }
+    case 'beber':
+      animal.necesidades.sed = clamp100(animal.necesidades.sed - 65);
+      break;
+    case 'dormir':
+      animal.necesidades.sueno = clamp100(animal.necesidades.sueno - 70);
+      animal.salud.fatiga = clamp100(animal.salud.fatiga - 45);
+      animal.salud.vida = clamp100(animal.salud.vida + 1);
+      break;
+    case 'descansar':
+      animal.salud.fatiga = clamp100(animal.salud.fatiga - 30);
+      animal.salud.vida = clamp100(animal.salud.vida + 3);
+      animal.salud.dolor = clamp100(animal.salud.dolor - 5);
+      break;
+    case 'recolectar': {
+      const cantidad = 1 + Math.floor(s.recoleccion / 35) + (rng() < 0.25 ? 1 : 0);
+      animal.inventario.comida += cantidad;
+      animal.inventario.materiales += 1;
+      animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 5);
+      animal.salud.fatiga = clamp100(animal.salud.fatiga + 6);
+      s.recoleccion = clamp100(s.recoleccion + 0.4);
+      break;
+    }
+    case 'cazar': {
+      const exito = 0.35 + s.caza / 220 + animal.genes.fuerza / 300 - LOCATIONS[animal.ubicacion].riesgo;
+      if (rng() < exito) {
+        animal.inventario.comida += 2 + (rng() < 0.3 ? 1 : 0);
+        animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 4);
+        s.caza = clamp100(s.caza + 0.6);
+      } else {
+        animal.salud.heridas = clamp100(animal.salud.heridas + 12 + rng() * 18);
+        animal.salud.dolor = clamp100(animal.salud.dolor + 10);
+        animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 18);
+        remember(animal, world, { tipo: 'caza_fallida', texto: 'Salió herido de una cacería.', impacto: -4 });
+      }
+      animal.salud.fatiga = clamp100(animal.salud.fatiga + 12);
+      break;
+    }
+    case 'construir':
+      if (animal.inventario.materiales >= 2) {
+        animal.inventario.materiales -= 2;
+        world.refugio = clamp100(world.refugio + 2 + Math.floor(s.construccion / 40));
+        animal.salud.fatiga = clamp100(animal.salud.fatiga + 8);
+        s.construccion = clamp100(s.construccion + 0.6);
+        logEvent(world, 'mundo', `${animal.nombre} reforzó el refugio.`);
+      }
+      break;
+    case 'socializar':
+      if (target?.viva) {
+        const afinidad = 1 + Math.floor(animal.personalidad.sociabilidad / 40);
+        updateRel(animal, target, {
+          afecto: afinidad,
+          confianza: 1,
+          familiaridad: 3 + afinidad,
+          rencor: -1,
+        });
+        animal.necesidades.social = clamp100(animal.necesidades.social - 35);
+        target.necesidades.social = clamp100(target.necesidades.social - 18);
+        remember(animal, world, { tipo: 'social', conId: target.id, texto: `Conversó con ${target.nombre}.`, impacto: 2 });
+      }
+      break;
+    case 'jugar':
+      if (target?.viva) {
+        updateRel(animal, target, { afecto: 3, familiaridad: 4, miedo: -1 });
+        animal.necesidades.social = clamp100(animal.necesidades.social - 30);
+        target.necesidades.social = clamp100(target.necesidades.social - 20);
+        animal.salud.fatiga = clamp100(animal.salud.fatiga + 4);
+        target.salud.fatiga = clamp100(target.salud.fatiga + 4);
+        remember(animal, world, { tipo: 'juego', conId: target.id, texto: `Jugó con ${target.nombre}.`, impacto: 3 });
+      }
+      break;
+    case 'cuidar':
+      if (target?.viva) {
+        target.salud.vida = clamp100(target.salud.vida + 5);
+        target.salud.dolor = clamp100(target.salud.dolor - 5);
+        target.necesidades.social = clamp100(target.necesidades.social - 20);
+        updateRel(animal, target, { afecto: 4, confianza: 5, familiaridad: 3 });
+        animal.necesidades.social = clamp100(animal.necesidades.social - 10);
+        remember(target, world, { tipo: 'cuidado', conId: animal.id, texto: `${animal.nombre} me cuidó.`, impacto: 4 });
+        remember(animal, world, { tipo: 'cuidado', conId: target.id, texto: `Cuidó de ${target.nombre}.`, impacto: 2 });
+      }
+      break;
+    case 'curar': {
+      const paciente = target?.viva ? target : animal;
+      if (animal.inventario.medicina > 0) animal.inventario.medicina -= 1;
+      paciente.salud.heridas = clamp100(paciente.salud.heridas - (20 + s.medicina * 0.3));
+      paciente.salud.infeccion = clamp100(paciente.salud.infeccion - 15);
+      paciente.salud.dolor = clamp100(paciente.salud.dolor - 15);
+      paciente.salud.vida = clamp100(paciente.salud.vida + 8);
+      if (paciente !== animal) {
+        updateRel(animal, paciente, { afecto: 3, confianza: 6, familiaridad: 2 });
+        remember(paciente, world, { tipo: 'curado', conId: animal.id, texto: `${animal.nombre} me curó.`, impacto: 5 });
+      }
+      s.medicina = clamp100(s.medicina + 0.5);
+      break;
+    }
+    case 'ensenar':
+      if (target?.viva) {
+        const skill = pick(rng, ['recoleccion', 'caza', 'construccion', 'medicina', 'combate', 'mediacion'] as const);
+        target.habilidades[skill] = clamp100(target.habilidades[skill] + 2);
+        s.ensenanza = clamp100(s.ensenanza + 0.4);
+        updateRel(animal, target, { afecto: 2, confianza: 4, familiaridad: 3 });
+        remember(target, world, { tipo: 'aprendizaje', conId: animal.id, texto: `${animal.nombre} me enseñó ${skill}.`, impacto: 4 });
+        logEvent(world, 'social', `${animal.nombre} enseñó ${skill} a ${target.nombre}.`);
+      }
+      break;
+    case 'cortejar':
+      if (target?.viva && isAdult(target) && target.sexo !== animal.sexo && !isRelated(animal, target)) {
+        const r = rel(animal, target);
+        if (r.atraccion + r.afecto > 40 || rng() < 0.45) {
+          animal.parejaId = target.id;
+          target.parejaId = animal.id;
+          updateRel(animal, target, { atraccion: 8, afecto: 8, confianza: 5, familiaridad: 5 });
+          logEvent(world, 'social', `${animal.nombre} y ${target.nombre} formaron pareja.`);
+          const madre = animal.sexo === 'f' ? animal : target;
+          if (madre.salud.embarazoDias === 0 && rng() < 0.25 + world.reglas.natalidad / 200) {
+            madre.salud.embarazoDias = SPECIES[madre.especie].gestacionDias;
+            logEvent(world, 'nacimiento', `${madre.nombre} espera una cría.`);
+          }
+        } else {
+          updateRel(animal, target, { atraccion: 2, familiaridad: 2 });
+          remember(animal, world, { tipo: 'rechazo', conId: target.id, texto: `${target.nombre} no aceptó el cortejo.`, impacto: -2 });
+        }
+      }
+      break;
+    case 'pelear':
+      if (target?.viva) {
+        const ataque = animal.genes.fuerza + s.combate + rng() * 40;
+        const defensa = target.genes.fuerza + target.habilidades.combate + rng() * 40;
+        const ganador = ataque >= defensa ? animal : target;
+        const perdedor = ganador === animal ? target : animal;
+        perdedor.salud.heridas = clamp100(perdedor.salud.heridas + 18 + rng() * 20);
+        perdedor.salud.dolor = clamp100(perdedor.salud.dolor + 15);
+        ganador.salud.heridas = clamp100(ganador.salud.heridas + 5 + rng() * 8);
+        updateRel(animal, target, { afecto: -10, confianza: -15, miedo: 8, rencor: 18, familiaridad: 2 });
+        animal.reputacion = clampRel(animal.reputacion - 2);
+        remember(perdedor, world, { tipo: 'pelea', conId: ganador.id, texto: `Perdió una pelea contra ${ganador.nombre}.`, impacto: -6 });
+        logEvent(world, 'conflicto', `${ganador.nombre} ganó una pelea contra ${perdedor.nombre}.`);
+      }
+      break;
+    case 'robar':
+      if (target?.viva && target.inventario.comida > 0) {
+        const robado = Math.min(target.inventario.comida, 1 + (rng() < 0.3 ? 1 : 0));
+        target.inventario.comida -= robado;
+        animal.inventario.comida += robado;
+        animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 12);
+        updateRel(animal, target, { afecto: -8, confianza: -10, rencor: 12 });
+        remember(target, world, { tipo: 'robo', conId: animal.id, texto: `${animal.nombre} me robó comida.`, impacto: -6 });
+        logEvent(world, 'conflicto', `${animal.nombre} robó comida a ${target.nombre}.`);
+      }
+      break;
+    case 'intercambiar':
+      // En el mercado cambia excedentes con el almacén central.
+      if (animal.inventario.comida > 1 && world.almacen.medicina > 0) {
+        animal.inventario.comida -= 1;
+        animal.inventario.medicina += 1;
+        world.almacen.comida += 1;
+        world.almacen.medicina -= 1;
+        animal.necesidades.social = clamp100(animal.necesidades.social - 8);
+        remember(animal, world, { tipo: 'intercambio', texto: 'Cambió comida por medicina en el mercado.', impacto: 2 });
+      } else if (animal.inventario.materiales > 1 && world.almacen.comida > 1) {
+        animal.inventario.materiales -= 1;
+        animal.inventario.comida += 2;
+        world.almacen.materiales += 1;
+        world.almacen.comida -= 2;
+        animal.necesidades.social = clamp100(animal.necesidades.social - 8);
+        remember(animal, world, { tipo: 'intercambio', texto: 'Cambió materiales por comida en el mercado.', impacto: 2 });
+      }
+      break;
+    case 'esconderse':
+      animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad - 15);
+      animal.salud.fatiga = clamp100(animal.salud.fatiga + 2);
+      remember(animal, world, { tipo: 'escondite', texto: 'Se escondió para evitar un peligro.', impacto: 1 });
+      break;
+    case 'defender':
+      animal.habilidades.combate = clamp100(animal.habilidades.combate + 1);
+      animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad - 8);
+      animal.salud.fatiga = clamp100(animal.salud.fatiga + 4);
+      remember(animal, world, { tipo: 'defensa', texto: 'Defendió su territorio.', impacto: 2 });
+      break;
+    case 'pedir_ayuda':
+      if (target?.viva) {
+        target.salud.vida = clamp100(target.salud.vida + 6);
+        target.salud.heridas = clamp100(target.salud.heridas - 4);
+        target.necesidades.social = clamp100(target.necesidades.social - 5);
+        animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad - 10);
+        remember(animal, world, { tipo: 'ayuda', conId: target.id, texto: `${target.nombre} ayudó.`, impacto: 2 });
+        remember(target, world, { tipo: 'ayuda', conId: animal.id, texto: `Ayudé a ${animal.nombre}.`, impacto: 2 });
+        spreadRumor(world, target, target.id, 4, `${target.nombre} ayudó a ${animal.nombre}.`);
+      }
+      break;
+    case 'mediar':
+      if (target?.viva) {
+        const r1 = rel(animal, target);
+        const r2 = rel(target, animal);
+        r1.rencor = clampRel(r1.rencor - 8);
+        r2.rencor = clampRel(r2.rencor - 8);
+        const otherRival = world.animales.find(
+          (o) => o.viva && o.id !== animal.id && o.id !== target.id && o.ubicacion === animal.ubicacion && rel(target, o).rencor > 20,
+        );
+        if (otherRival) {
+          const rt = rel(target, otherRival);
+          const ro = rel(otherRival, target);
+          rt.rencor = clampRel(rt.rencor - 8);
+          ro.rencor = clampRel(ro.rencor - 8);
+        }
+        animal.habilidades.mediacion = clamp100(animal.habilidades.mediacion + 1);
+        remember(animal, world, { tipo: 'mediacion', conId: target.id, texto: `Medié un conflicto con ${target.nombre}.`, impacto: 2 });
+        spreadRumor(world, animal, animal.id, 3, `${animal.nombre} medió un conflicto.`);
+      }
+      break;
+    case 'explorar':
+      animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 8);
+      animal.salud.fatiga = clamp100(animal.salud.fatiga + 3);
+      if (rng() < 0.3) {
+        animal.inventario.materiales += 1;
+        remember(animal, world, { tipo: 'hallazgo', texto: 'Encontró materiales explorando.', impacto: 2 });
+      }
+      break;
+    case 'deambular':
+      animal.salud.fatiga = clamp100(animal.salud.fatiga + 1);
+      break;
+  }
+
+  if (target && target.id !== animal.id) {
+    if (action === 'robar') spreadRumor(world, animal, animal.id, -8, `${animal.nombre} robó comida.`);
+    if (action === 'curar' || action === 'cuidar') spreadRumor(world, animal, animal.id, 5, `${animal.nombre} ayudó a otro.`);
+    if (action === 'ensenar') spreadRumor(world, animal, animal.id, 4, `${animal.nombre} enseñó a otro.`);
+    if (action === 'pelear') spreadRumor(world, animal, animal.id, -6, `${animal.nombre} peleó.`);
+  }
+
+  // Aprendizaje individual: refuerza o debilita la decisión según el resultado.
+  const learning = animal.aprendizaje;
+  const pending = learning?.pending;
+  if (learning && pending && pending.action === action) {
+    const dn = pending.prevNeeds.hambre - animal.necesidades.hambre;
+    const ds = pending.prevNeeds.sed - animal.necesidades.sed;
+    const dsu = pending.prevNeeds.sueno - animal.necesidades.sueno;
+    const dsec = pending.prevNeeds.seguridad - animal.necesidades.seguridad;
+    const dsoc = pending.prevNeeds.social - animal.necesidades.social;
+    const dvida = animal.salud.vida - pending.prevVida;
+    const dheridas = pending.prevHeridas - animal.salud.heridas;
+    let reward = (dn + ds + dsu + dsec + dsoc) / 500 + dvida / 100 + dheridas / 100;
+    if (!Number.isFinite(reward)) reward = 0;
+    reward = Math.max(-1, Math.min(1, reward));
+    if (pending.actionIndex >= 0) {
+      animal.cerebro = trainBrain(animal.cerebro, pending.inputs, pending.actionIndex, reward, learning.learningRate);
+    }
+    learning.totalUpdates += 1;
+    learning.totalReward += reward;
+    learning.averageReward = learning.totalReward / Math.max(1, learning.totalUpdates);
+    learning.fitness = clamp01(learning.fitness * 0.98 + (reward + 1) * 0.01);
+    learning.pending = null;
+  }
+
+  animal.accion = null;
+  animal.accionRestante = 0;
+  animal.objetivoId = null;
+}
+
+function applyNeeds(world: World, animal: Animal): void {
+  const ritmo = SPECIES[animal.especie].ritmo;
+  const scarcity = 1 + world.reglas.escasez / 160;
+  const season = world.estacion;
+  const cat = world.catastrofe?.tipo;
+  const night = world.minuto >= 20 * 60 || world.minuto < 6 * 60;
+  const hungerMult = (season === 'invierno' ? 1.2 : 1) * (cat === 'sequia' ? 1.15 : 1) * (world.reglas.clima === 'sequia' ? 1.1 : 1);
+  const thirstMult = (season === 'verano' ? 1.25 : 1) * (cat === 'sequia' ? 1.55 : 1) * (world.reglas.clima === 'lluvia' ? 0.75 : 1) * (world.reglas.clima === 'sequia' ? 1.2 : 1);
+  const cold = season === 'invierno' || world.reglas.clima === 'frio';
+  animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 0.05 * ritmo.hambre * scarcity * hungerMult);
+  animal.necesidades.sed = clamp100(animal.necesidades.sed + 0.065 * ritmo.sed * scarcity * thirstMult);
+  animal.necesidades.sueno = clamp100(animal.necesidades.sueno + (night ? 0.09 : 0.035) * ritmo.sueno);
+  animal.necesidades.social = clamp100(animal.necesidades.social + 0.018);
+  animal.necesidades.higiene = clamp100(animal.necesidades.higiene + 0.012);
+  if (night && animal.ubicacion !== 'cueva' && animal.ubicacion !== 'aldea') {
+    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.02);
+  }
+  if (cold && animal.ubicacion !== 'cueva' && animal.ubicacion !== 'aldea') {
+    animal.salud.vida = clamp100(animal.salud.vida - 0.004);
+    animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 0.01);
+  }
+  if (season === 'verano' && (animal.ubicacion === 'pradera' || animal.ubicacion === 'caza') && !night) {
+    animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.01);
+  }
+  if (cat === 'tormenta') {
+    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.03);
+    if (animal.accion === 'explorar' || animal.accion === 'cazar') {
+      animal.salud.heridas = clamp100(animal.salud.heridas + 0.004);
+    }
+  }
+  if (cat === 'plaga') animal.salud.infeccion = clamp100(animal.salud.infeccion + 0.008);
+  if (cat === 'incendio' && animal.ubicacion === 'bosque') {
+    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.08);
+    animal.salud.vida = clamp100(animal.salud.vida - 0.01);
+  }
+
+  if (animal.necesidades.hambre > 85) animal.salud.vida = clamp100(animal.salud.vida - 0.004);
+  if (animal.necesidades.sed > 85) animal.salud.vida = clamp100(animal.salud.vida - 0.006);
+  if (animal.necesidades.sueno > 90) animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.02);
+  if (animal.salud.heridas > 30) {
+    animal.salud.infeccion = clamp100(animal.salud.infeccion + 0.003 + animal.salud.heridas / 9000);
+  }
+  if (animal.salud.infeccion > 20) animal.salud.vida = clamp100(animal.salud.vida - 0.006);
+  if (animal.salud.heridas > 0) animal.salud.dolor = clamp100(animal.salud.dolor + 0.002);
+  if (animal.necesidades.hambre < 30 && animal.necesidades.sed < 30 && animal.salud.heridas < 10) {
+    animal.salud.vida = clamp100(animal.salud.vida + 0.004);
+  }
+  animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.01);
+}
+
+function decideAndStart(world: World, animal: Animal, rng: Rng): void {
+  const decision = chooseAction(world, animal, rng);
+  const inputs = brainInputsFor(world, animal);
+  const actionIndex = BRAIN_OUTPUTS.indexOf(decision.action as (typeof BRAIN_OUTPUTS)[number]);
+  if (animal.aprendizaje) {
+    animal.aprendizaje.pending = {
+      inputs,
+      action: decision.action,
+      actionIndex,
+      prevNeeds: {
+        hambre: animal.necesidades.hambre,
+        sed: animal.necesidades.sed,
+        sueno: animal.necesidades.sueno,
+        seguridad: animal.necesidades.seguridad,
+        social: animal.necesidades.social,
+      },
+      prevVida: animal.salud.vida,
+      prevHeridas: animal.salud.heridas,
+      elapsedTicks: 0,
+    };
+  }
+  const record: DecisionRecord = {
+    dia: world.dia,
+    minuto: world.minuto,
+    accion: decision.action,
+    motivo: decision.target ? `objetivo: ${decision.target.nombre}` : 'necesidad propia',
+    puntuaciones: scoreActions(world, animal)
+      .slice(0, 5)
+      .map((c) => ({ accion: c.action, score: Math.round(c.score * 10) / 10 })),
+  };
+  animal.ultimaDecision = record;
+  startAction(world, animal, decision.action, decision.target);
+}
+
+function applyLocationRisk(world: World, animal: Animal, rng: Rng): void {
+  const risk = LOCATIONS[animal.ubicacion].riesgo;
+  if (risk <= 0) return;
+  if (animal.ubicacion === 'rio' && rng() < 0.00002) {
+    animal.salud.vida = clamp100(animal.salud.vida - 8);
+    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 20);
+    remember(animal, world, { tipo: 'ahogamiento', texto: 'Casi se ahoga en el río.', impacto: -5 });
+    return;
+  }
+  if ((animal.ubicacion === 'bosque' || animal.ubicacion === 'caza') && rng() < risk * 0.00012) {
+    animal.salud.heridas = clamp100(animal.salud.heridas + 10 + rng() * 18);
+    animal.salud.dolor = clamp100(animal.salud.dolor + 8);
+    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 25);
+    remember(animal, world, { tipo: 'emboscada', texto: 'Sufrió una emboscada en el bosque.', impacto: -5 });
+    return;
+  }
+  if (animal.ubicacion === 'cueva') {
+    const crowding = world.animales.filter((a) => a.viva && a.ubicacion === 'cueva').length;
+    if (crowding > 8 && rng() < 0.00004) {
+      animal.salud.infeccion = clamp100(animal.salud.infeccion + 5);
+      remember(animal, world, { tipo: 'infeccion', texto: 'Se infectó por el hacinamiento en la cueva.', impacto: -4 });
+    }
+  }
+  const sameSpot = world.animales.filter((a) => a.viva && a.ubicacion === animal.ubicacion).length;
+  if (sameSpot > 12) {
+    animal.necesidades.higiene = clamp100(animal.necesidades.higiene + 0.02);
+    animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.01);
+    if (rng() < 0.00003) {
+      animal.salud.infeccion = clamp100(animal.salud.infeccion + 2);
+      remember(animal, world, { tipo: 'hacinamiento', texto: 'Sufrió por el hacinamiento.', impacto: -2 });
+    }
+  }
+}
+
+function simulateAnimal(world: World, animal: Animal, rng: Rng): void {
+  if (!animal.viva) return;
+  applyNeeds(world, animal);
+  applyLocationRisk(world, animal, rng);
+  animal.necesidades.higiene = clamp100(animal.necesidades.higiene - 0.005);
+
+  if (animal.plan) {
+    if (animal.plan.ruta.length > 0) {
+      animal.ubicacion = animal.plan.ruta.shift()!;
+      animal.accion = 'deambular';
+      animal.accionRestante = 1;
+    } else {
+      const planned = animal.plan.accion;
+      animal.accion = planned;
+      animal.objetivoId = animal.plan.objetivoId;
+      animal.accionRestante = actionDuration(planned);
+      animal.plan = null;
+      if (planned === 'dormir') animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad - 10);
+    }
+  }
+
+  if (!animal.accion) {
+    decideAndStart(world, animal, rng);
+  }
+
+  if (animal.accion) {
+    animal.accionRestante -= 1;
+    if (animal.accionRestante <= 0) finishAction(world, animal, rng);
+  }
+}
+
+function inheritGenes(a: Animal, b: Animal, rng: Rng): Genes {
+  const mix = (x: number, y: number) => round1(clamp100((x + y) / 2 + (rng() * 2 - 1) * 6));
+  return {
+    velocidad: mix(a.genes.velocidad, b.genes.velocidad),
+    fuerza: mix(a.genes.fuerza, b.genes.fuerza),
+    resistencia: mix(a.genes.resistencia, b.genes.resistencia),
+    fertilidad: mix(a.genes.fertilidad, b.genes.fertilidad),
+    longevidad: mix(a.genes.longevidad, b.genes.longevidad),
+    salud: mix(a.genes.salud, b.genes.salud),
+    temperamento: mix(a.genes.temperamento, b.genes.temperamento),
+  };
+}
+
+function inheritPersonality(a: Animal, b: Animal, rng: Rng): Personality {
+  const mix = (x: number, y: number) => round1(clamp100((x + y) / 2 + (rng() * 2 - 1) * 7));
+  return {
+    curiosidad: mix(a.personalidad.curiosidad, b.personalidad.curiosidad),
+    sociabilidad: mix(a.personalidad.sociabilidad, b.personalidad.sociabilidad),
+    agresividad: mix(a.personalidad.agresividad, b.personalidad.agresividad),
+    empatia: mix(a.personalidad.empatia, b.personalidad.empatia),
+    prudencia: mix(a.personalidad.prudencia, b.personalidad.prudencia),
+    diligencia: mix(a.personalidad.diligencia, b.personalidad.diligencia),
+  };
+}
+
+function birth(world: World, mother: Animal, rng: Rng): Animal {
+  const father = mother.parejaId ? world.animales.find((a) => a.id === mother.parejaId) ?? null : null;
+  const child = createAnimal(
+    world,
+    {
+      especie: mother.especie,
+      edadDias: 0,
+      sexo: rng() < 0.5 ? 'm' : 'f',
+      ubicacion: mother.ubicacion,
+      padresIds: father ? [mother.id, father.id] : [mother.id],
+      nombre: undefined,
+    },
+    rng,
+  );
+  child.stage = 'cria';
+  child.rol = 'ninguno';
+  child.genes = father ? inheritGenes(mother, father, rng) : { ...mother.genes };
+  child.personalidad = father ? inheritPersonality(mother, father, rng) : { ...mother.personalidad };
+  child.cerebro = father ? inheritBrain(mother.cerebro, father.cerebro, rng) : mutateBrain(mother.cerebro, rng);
+  child.aprendizaje = {
+    pending: null,
+    totalUpdates: 0,
+    totalReward: 0,
+    averageReward: 0,
+    learningRate: 0.02,
+    fitness: father ? (mother.aprendizaje?.fitness ?? 0 + (father.aprendizaje?.fitness ?? 0)) / 2 : (mother.aprendizaje?.fitness ?? 0),
+  };
+  child.salud.vida = 100;
+  child.necesidades = { hambre: 10, sed: 10, sueno: 20, seguridad: 10, social: 20, higiene: 0 };
+  child.habilidades = makeSkills(rng, 0, 'cria');
+  child.relaciones[mother.id] = { afecto: 60, confianza: 40, miedo: 0, atraccion: 0, rencor: 0, familiaridad: 100 };
+  mother.relaciones[child.id] = { afecto: 60, confianza: 40, miedo: 0, atraccion: 0, rencor: 0, familiaridad: 100 };
+  if (father) {
+    child.relaciones[father.id] = { afecto: 45, confianza: 30, miedo: 0, atraccion: 0, rencor: 0, familiaridad: 100 };
+    father.relaciones[child.id] = { afecto: 45, confianza: 30, miedo: 0, atraccion: 0, rencor: 0, familiaridad: 100 };
+    father.hijosIds.push(child.id);
+  }
+  mother.hijosIds.push(child.id);
+  mother.salud.embarazoDias = 0;
+  if (mother.aprendizaje) mother.aprendizaje.fitness = clamp01(mother.aprendizaje.fitness + 0.05);
+  world.animales.push(child);
+  logEvent(world, 'nacimiento', `Nació ${child.nombre}, cría de ${mother.nombre}${father ? ` y ${father.nombre}` : ''}.`);
+  return child;
+}
+
+function advanceDay(world: World, rng: Rng): void {
+  world.estacion = seasonFor(world.dia);
+  if (world.catastrofe) {
+    world.catastrofe.diasRestantes -= 1;
+    if (world.catastrofe.diasRestantes <= 0) {
+      logEvent(world, 'mundo', `La ${world.catastrofe.tipo} terminó.`);
+      world.catastrofe = null;
+    }
+  }
+  const births: Animal[] = [];
+  for (const animal of [...world.animales]) {
+    if (!animal.viva) continue;
+    animal.edadDias = round1(animal.edadDias + 1);
+    animal.stage = stageFor(animal.edadDias, animal.especie);
+    if (animal.stage === 'muerto') {
+      animal.viva = false;
+      animal.causaMuerte = 'edad';
+      logEvent(world, 'muerte', `${animal.nombre} murió de vejez.`);
+      continue;
+    }
+    if (animal.salud.embarazoDias > 0) {
+      animal.salud.embarazoDias -= 1;
+      if (animal.salud.embarazoDias <= 0) births.push(animal);
+    }
+    if (animal.rol === 'ninguno' && animal.stage !== 'cria' && rng() < 0.35) {
+      animal.rol = assignRole(animal, rng);
+    }
+    if (animal.aprendizaje) {
+      const daily = (animal.salud.vida / 100 + (animal.necesidades.hambre < 60 ? 0.5 : 0) + (animal.necesidades.sed < 60 ? 0.5 : 0)) / 2;
+      animal.aprendizaje.fitness = clamp01(animal.aprendizaje.fitness * 0.95 + daily * 0.05);
+    }
+    const esperanza = SPECIES[animal.especie].esperanzaDias;
+    if (animal.edadDias > esperanza * 0.8) {
+      const riesgo = (animal.edadDias - esperanza * 0.8) / (esperanza * 0.2) * 0.08;
+      if (rng() < riesgo) {
+        animal.viva = false;
+        animal.stage = 'muerto';
+        animal.causaMuerte = 'edad';
+        logEvent(world, 'muerte', `${animal.nombre} murió de vejez.`);
+      }
+    }
+  }
+  for (const mother of births) {
+    if (mother.viva) birth(world, mother, rng);
+  }
+  world.refugio = clamp100(world.refugio - 0.5);
+}
+
+export function tickWorld(world: World, minutes: number, foco?: LocationId): TickSummary {
+  const total = Math.min(MAX_WORLD_MINUTES_PER_TICK, Math.max(0, Math.floor(minutes)));
+  const summary: TickSummary = { minutos: 0, nacimientos: 0, muertes: 0, acciones: {} };
+  if (world.pausado) return summary;
+  world.estacion = seasonFor(world.dia);
+  const lod = world.animales.length > 50 && foco !== undefined;
+
+  for (let i = 0; i < total; i++) {
+    world.minuto += 1;
+    if (world.minuto >= 1440) {
+      world.minuto = 0;
+      world.dia += 1;
+      const dayRng = mulberry32((world.seed ^ Math.imul(world.dia, 0x85ebca6b)) >>> 0);
+      const before = world.animales.length;
+      advanceDay(world, dayRng);
+      summary.nacimientos += Math.max(0, world.animales.length - before);
+    }
+    const absoluteMinute = world.dia * 1440 + world.minuto;
+    const rng = mulberry32((world.seed ^ Math.imul(absoluteMinute, 0x9e3779b1)) >>> 0);
+    for (const animal of world.animales) {
+      if (!animal.viva) continue;
+      // LOD: con poblaciones grandes, los animales lejos del foco se
+      // actualizan un tercio de las veces y solo con necesidades y acciones.
+      if (lod && animal.ubicacion !== foco && absoluteMinute % 3 !== 0) continue;
+      simulateAnimal(world, animal, rng);
+    }
+    // Limpieza de muertos recientes.
+    for (const animal of world.animales) {
+      if (!animal.viva) continue;
+      if (animal.salud.vida <= 0) {
+        animal.viva = false;
+        animal.stage = 'muerto';
+        animal.causaMuerte = animal.salud.infeccion > 30 ? 'infeccion' : animal.salud.heridas > 40 ? 'heridas' : 'hambre';
+        summary.muertes += 1;
+        logEvent(world, 'muerte', `${animal.nombre} murió (${animal.causaMuerte}).`);
+      }
+    }
+    summary.minutos += 1;
+  }
+  for (const animal of world.animales) {
+    if (animal.viva && animal.ultimaDecision) {
+      const action = animal.ultimaDecision.accion;
+      summary.acciones[action] = (summary.acciones[action] ?? 0) + 1;
+    }
+  }
+  return summary;
+}
+
+export function worldStats(world: World) {
+  const vivos = world.animales.filter((a) => a.viva);
+  return {
+    vivos: vivos.length,
+    adultos: vivos.filter((a) => isAdult(a)).length,
+    crias: vivos.filter((a) => a.stage === 'cria').length,
+    heridos: vivos.filter((a) => a.salud.heridas > 20 || a.salud.infeccion > 20).length,
+    parejas: vivos.filter((a) => a.parejaId).length / 2,
+  };
+}
+
+/* Acciones exclusivas del administrador. */
+
+export function adminCreateAnimal(world: World, opts: CreateAnimalOptions): Animal {
+  const rng = mulberry32((world.seed ^ Math.imul(world.siguienteId, 0x27d4eb2d)) >>> 0);
+  const animal = createAnimal(world, { ...opts, ubicacion: opts.ubicacion ?? 'aldea' }, rng);
+  world.animales.push(animal);
+  if (animal.rol === 'ninguno' && animal.stage !== 'cria') animal.rol = assignRole(animal, rng);
+  logEvent(world, 'mundo', `${animal.nombre} apareció en el mundo.`);
+  return animal;
+}
+
+export function adminRemoveAnimal(world: World, id: string): boolean {
+  const index = world.animales.findIndex((a) => a.id === id);
+  if (index < 0) return false;
+  const [removed] = world.animales.splice(index, 1);
+  for (const animal of world.animales) {
+    delete animal.relaciones[id];
+    if (animal.parejaId === id) animal.parejaId = null;
+    animal.hijosIds = animal.hijosIds.filter((child) => child !== id);
+  }
+  logEvent(world, 'mundo', `${removed.nombre} fue retirado del mundo.`);
+  return true;
+}
+
+export function adminHealAnimal(world: World, id: string): boolean {
+  const animal = world.animales.find((a) => a.id === id);
+  if (!animal) return false;
+  animal.salud = { ...animal.salud, vida: 100, heridas: 0, infeccion: 0, dolor: 0, fatiga: 0 };
+  return true;
+}
+
+export function adminInjureAnimal(world: World, id: string): boolean {
+  const animal = world.animales.find((a) => a.id === id);
+  if (!animal) return false;
+  animal.salud.heridas = clamp100(animal.salud.heridas + 35);
+  animal.salud.dolor = clamp100(animal.salud.dolor + 25);
+  animal.salud.vida = clamp100(animal.salud.vida - 20);
+  return true;
+}
+
+export function adminTeleport(world: World, id: string, location: LocationId): boolean {
+  const animal = world.animales.find((a) => a.id === id);
+  if (!animal) return false;
+  animal.ubicacion = location;
+  animal.accion = null;
+  animal.accionRestante = 0;
+  animal.objetivoId = null;
+  animal.plan = null;
+  return true;
+}
+
+export function adminGiveResources(world: World, id: string, food = 10, materials = 5, medicine = 2): boolean {
+  const animal = world.animales.find((a) => a.id === id);
+  if (!animal) return false;
+  animal.inventario.comida += food;
+  animal.inventario.materiales += materials;
+  animal.inventario.medicina += medicine;
+  return true;
+}
+
+export function adminGiveWorldResources(world: World, food = 20, materials = 20, medicine = 5): void {
+  world.almacen.comida += food;
+  world.almacen.materiales += materials;
+  world.almacen.medicina += medicine;
+  logEvent(world, 'mundo', 'El administrador repuso el almacén del mercado.');
+}
+
+export function adminSetRules(world: World, rules: Partial<World['reglas']>): void {
+  world.reglas = { ...world.reglas, ...rules };
+  logEvent(world, 'mundo', 'El administrador ajustó las reglas del mundo.');
+}
+
+export function adminSetRole(world: World, id: string, rol: SimRole): boolean {
+  const animal = world.animales.find((a) => a.id === id);
+  if (!animal) return false;
+  animal.rol = rol;
+  logEvent(world, 'mundo', `${animal.nombre} ahora es ${rol}.`);
+  return true;
+}
+
+export function adminSetPregnancy(world: World, id: string, dias: number): boolean {
+  const animal = world.animales.find((a) => a.id === id);
+  if (!animal || animal.sexo !== 'f' || !isAdult(animal)) return false;
+  animal.salud.embarazoDias = Math.max(0, Math.floor(dias));
+  logEvent(world, 'nacimiento', `${animal.nombre} fue marcada como gestante por el administrador.`);
+  return true;
+}
+
+export function adminForcePair(world: World, aId: string, bId: string): boolean {
+  const a = world.animales.find((x) => x.id === aId);
+  const b = world.animales.find((x) => x.id === bId);
+  if (!a || !b || a.id === b.id || !isAdult(a) || !isAdult(b) || a.sexo === b.sexo) return false;
+  if (isRelated(a, b)) return false;
+  a.parejaId = b.id;
+  b.parejaId = a.id;
+  const ra = rel(a, b);
+  const rb = rel(b, a);
+  ra.afecto = 80;
+  ra.confianza = 70;
+  ra.atraccion = 80;
+  ra.familiaridad = Math.max(ra.familiaridad, 60);
+  rb.afecto = 80;
+  rb.confianza = 70;
+  rb.atraccion = 80;
+  rb.familiaridad = Math.max(rb.familiaridad, 60);
+  logEvent(world, 'social', `${a.nombre} y ${b.nombre} fueron emparejados por el administrador.`);
+  return true;
+}
+
+export function adminAdjustReputation(world: World, id: string, delta: number): boolean {
+  const animal = world.animales.find((a) => a.id === id);
+  if (!animal) return false;
+  animal.reputacion = clampRel(animal.reputacion + delta);
+  return true;
+}
+
+export function adminMutateAnimal(world: World, id: string): boolean {
+  const animal = world.animales.find((a) => a.id === id);
+  if (!animal) return false;
+  const rng = mulberry32((world.seed ^ Math.imul(animal.id.charCodeAt(0) || 1, 0x9e3779b1)) >>> 0);
+  for (const key of Object.keys(animal.genes) as Array<keyof Animal['genes']>) {
+    animal.genes[key] = clamp100(animal.genes[key] + (rng() - 0.5) * 20);
+  }
+  for (const key of Object.keys(animal.personalidad) as Array<keyof Animal['personalidad']>) {
+    animal.personalidad[key] = clamp100(animal.personalidad[key] + (rng() - 0.5) * 20);
+  }
+  animal.reputacion = clampRel(animal.reputacion + (rng() - 0.5) * 10);
+  animal.cerebro = mutateBrain(animal.cerebro, rng, 0.25);
+  remember(animal, world, { tipo: 'mutacion', texto: 'El administrador alteró su genética y su red neuronal.', impacto: 0 });
+  return true;
+}
+
+export function adminSetTime(world: World, dia: number, minuto: number): void {
+  world.dia = Math.max(1, Math.floor(dia));
+  world.minuto = Math.max(0, Math.min(1439, Math.floor(minuto)));
+  world.estacion = seasonFor(world.dia);
+  logEvent(world, 'mundo', `El administrador movió el reloj al día ${world.dia}, ${Math.floor(world.minuto / 60)}:${String(world.minuto % 60).padStart(2, '0')}.`);
+}
+
+export function adminResetWorld(seed: number, count = 24): World {
+  return createWorld(seed, count);
+}
+
+export function adminTriggerCatastrophe(world: World, tipo: CatastropheType, dias = 3): void {
+  world.catastrofe = { tipo, diasRestantes: Math.max(1, Math.floor(dias)) };
+  logEvent(world, 'mundo', `El administrador desató una ${tipo}.`);
+  if (tipo === 'incendio') {
+    for (const animal of world.animales) {
+      if (animal.viva && animal.ubicacion === 'bosque') {
+        animal.salud.heridas = clamp100(animal.salud.heridas + 12);
+        animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 35);
+      }
+    }
+  }
+  if (tipo === 'plaga') {
+    for (const animal of world.animales) {
+      if (animal.viva) animal.salud.infeccion = clamp100(animal.salud.infeccion + 8);
+    }
+  }
+}
+
+export function adminPopulate(world: World, count = 10): number {
+  const rng = mulberry32((world.seed ^ Math.imul(world.siguienteId, 0x165667b1)) >>> 0);
+  let created = 0;
+  for (let i = 0; i < Math.max(0, Math.floor(count)); i++) {
+    const animal = createAnimal(world, {}, rng);
+    for (const other of world.animales) {
+      const familiaridad = other.especie === animal.especie ? rng() * 20 : rng() * 5;
+      animal.relaciones[other.id] = { ...defaultRelationship(), familiaridad };
+      other.relaciones[animal.id] = { ...defaultRelationship(), familiaridad };
+    }
+    world.animales.push(animal);
+    created += 1;
+  }
+  logEvent(world, 'mundo', `El administrador añadió ${created} animales.`);
+  return created;
+}

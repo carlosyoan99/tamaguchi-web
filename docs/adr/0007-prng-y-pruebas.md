@@ -6,4 +6,3 @@
   reciben su RNG inyectado. fast-check para propiedades.
 - **Consecuencias**: tests deterministas por seed; la simulación de 100 semillas
   es reproducible.
-EOF

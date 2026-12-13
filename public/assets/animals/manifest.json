@@ -1,0 +1,1435 @@
+{
+  "version": 1,
+  "source": "Tamaguchi Web",
+  "license": "Propio (generado por scripts/build-animal-models.mjs)",
+  "generator": "scripts/build-animal-models.mjs",
+  "animations": [
+    "idle",
+    "walk",
+    "run",
+    "sleep",
+    "eat",
+    "drink",
+    "death"
+  ],
+  "animals": {
+    "conejo": {
+      "file": "conejo.glb",
+      "scale": 0.8,
+      "locomotion": "ground",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "sleep",
+        "eat",
+        "drink",
+        "death"
+      ],
+      "bytes": 116728
+    },
+    "lobo": {
+      "file": "lobo.glb",
+      "scale": 1,
+      "locomotion": "ground",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "sleep",
+        "eat",
+        "drink",
+        "death"
+      ],
+      "bytes": 125408
+    },
+    "ciervo": {
+      "file": "ciervo.glb",
+      "scale": 1.15,
+      "locomotion": "ground",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "sleep",
+        "eat",
+        "drink",
+        "death"
+      ],
+      "bytes": 126752
+    },
+    "zorro": {
+      "file": "zorro.glb",
+      "scale": 1,
+      "locomotion": "ground",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "sleep",
+        "eat",
+        "drink",
+        "death"
+      ],
+      "bytes": 119644
+    },
+    "castor": {
+      "file": "castor.glb",
+      "scale": 1,
+      "locomotion": "ground",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "sleep",
+        "eat",
+        "drink",
+        "death"
+      ],
+      "bytes": 120672
+    },
+    "buho": {
+      "file": "buho.glb",
+      "scale": 1,
+      "locomotion": "fly",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "sleep",
+        "eat",
+        "drink",
+        "death"
+      ],
+      "bytes": 144864
+    },
+    "mapache": {
+      "file": "mapache.glb",
+      "scale": 1,
+      "locomotion": "ground",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "sleep",
+        "eat",
+        "drink",
+        "death"
+      ],
+      "bytes": 128476
+    },
+    "oso": {
+      "file": "oso.glb",
+      "scale": 1,
+      "locomotion": "ground",
+      "animations": [
+        "idle",
+        "walk",
+        "run",
+        "sleep",
+        "eat",
+        "drink",
+        "death"
+      ],
+      "bytes": 143272
+    }
+  },
+  "variants": {
+    "conejo": {
+      "cria": {
+        "m": {
+          "file": "conejo-cria-m.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116972
+        },
+        "f": {
+          "file": "conejo-cria-f.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116972
+        }
+      },
+      "joven": {
+        "m": {
+          "file": "conejo-joven-m.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116936
+        },
+        "f": {
+          "file": "conejo-joven-f.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116988
+        }
+      },
+      "adulto": {
+        "m": {
+          "file": "conejo-adulto-m.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116784
+        },
+        "f": {
+          "file": "conejo-adulto-f.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116812
+        }
+      },
+      "viejo": {
+        "m": {
+          "file": "conejo-viejo-m.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116832
+        },
+        "f": {
+          "file": "conejo-viejo-f.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116860
+        }
+      },
+      "enfermo": {
+        "m": {
+          "file": "conejo-enfermo-m.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116952
+        },
+        "f": {
+          "file": "conejo-enfermo-f.glb",
+          "scale": 0.8,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116928
+        }
+      }
+    },
+    "lobo": {
+      "cria": {
+        "m": {
+          "file": "lobo-cria-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 125576
+        },
+        "f": {
+          "file": "lobo-cria-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116920
+        }
+      },
+      "joven": {
+        "m": {
+          "file": "lobo-joven-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 125632
+        },
+        "f": {
+          "file": "lobo-joven-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116960
+        }
+      },
+      "adulto": {
+        "m": {
+          "file": "lobo-adulto-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 125432
+        },
+        "f": {
+          "file": "lobo-adulto-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116796
+        }
+      },
+      "viejo": {
+        "m": {
+          "file": "lobo-viejo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 125488
+        },
+        "f": {
+          "file": "lobo-viejo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116852
+        }
+      },
+      "enfermo": {
+        "m": {
+          "file": "lobo-enfermo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 125560
+        },
+        "f": {
+          "file": "lobo-enfermo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116880
+        }
+      }
+    },
+    "ciervo": {
+      "cria": {
+        "m": {
+          "file": "ciervo-cria-m.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 126820
+        },
+        "f": {
+          "file": "ciervo-cria-f.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116848
+        }
+      },
+      "joven": {
+        "m": {
+          "file": "ciervo-joven-m.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 126816
+        },
+        "f": {
+          "file": "ciervo-joven-f.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116824
+        }
+      },
+      "adulto": {
+        "m": {
+          "file": "ciervo-adulto-m.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 126756
+        },
+        "f": {
+          "file": "ciervo-adulto-f.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116812
+        }
+      },
+      "viejo": {
+        "m": {
+          "file": "ciervo-viejo-m.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 126764
+        },
+        "f": {
+          "file": "ciervo-viejo-f.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116816
+        }
+      },
+      "enfermo": {
+        "m": {
+          "file": "ciervo-enfermo-m.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 126800
+        },
+        "f": {
+          "file": "ciervo-enfermo-f.glb",
+          "scale": 1.15,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 116848
+        }
+      }
+    },
+    "zorro": {
+      "cria": {
+        "m": {
+          "file": "zorro-cria-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119756
+        },
+        "f": {
+          "file": "zorro-cria-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119760
+        }
+      },
+      "joven": {
+        "m": {
+          "file": "zorro-joven-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119816
+        },
+        "f": {
+          "file": "zorro-joven-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119868
+        }
+      },
+      "adulto": {
+        "m": {
+          "file": "zorro-adulto-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119700
+        },
+        "f": {
+          "file": "zorro-adulto-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119728
+        }
+      },
+      "viejo": {
+        "m": {
+          "file": "zorro-viejo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119840
+        },
+        "f": {
+          "file": "zorro-viejo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119856
+        }
+      },
+      "enfermo": {
+        "m": {
+          "file": "zorro-enfermo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119900
+        },
+        "f": {
+          "file": "zorro-enfermo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 119876
+        }
+      }
+    },
+    "castor": {
+      "cria": {
+        "m": {
+          "file": "castor-cria-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120824
+        },
+        "f": {
+          "file": "castor-cria-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120860
+        }
+      },
+      "joven": {
+        "m": {
+          "file": "castor-joven-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120792
+        },
+        "f": {
+          "file": "castor-joven-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120820
+        }
+      },
+      "adulto": {
+        "m": {
+          "file": "castor-adulto-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120692
+        },
+        "f": {
+          "file": "castor-adulto-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120728
+        }
+      },
+      "viejo": {
+        "m": {
+          "file": "castor-viejo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120784
+        },
+        "f": {
+          "file": "castor-viejo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120836
+        }
+      },
+      "enfermo": {
+        "m": {
+          "file": "castor-enfermo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120856
+        },
+        "f": {
+          "file": "castor-enfermo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 120848
+        }
+      }
+    },
+    "buho": {
+      "cria": {
+        "m": {
+          "file": "buho-cria-m.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 144940
+        },
+        "f": {
+          "file": "buho-cria-f.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 145016
+        }
+      },
+      "joven": {
+        "m": {
+          "file": "buho-joven-m.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 145092
+        },
+        "f": {
+          "file": "buho-joven-f.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 145056
+        }
+      },
+      "adulto": {
+        "m": {
+          "file": "buho-adulto-m.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 144936
+        },
+        "f": {
+          "file": "buho-adulto-f.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 144892
+        }
+      },
+      "viejo": {
+        "m": {
+          "file": "buho-viejo-m.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 145096
+        },
+        "f": {
+          "file": "buho-viejo-f.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 145076
+        }
+      },
+      "enfermo": {
+        "m": {
+          "file": "buho-enfermo-m.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 145052
+        },
+        "f": {
+          "file": "buho-enfermo-f.glb",
+          "scale": 1,
+          "locomotion": "fly",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 145056
+        }
+      }
+    },
+    "mapache": {
+      "cria": {
+        "m": {
+          "file": "mapache-cria-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128616
+        },
+        "f": {
+          "file": "mapache-cria-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128620
+        }
+      },
+      "joven": {
+        "m": {
+          "file": "mapache-joven-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128632
+        },
+        "f": {
+          "file": "mapache-joven-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128684
+        }
+      },
+      "adulto": {
+        "m": {
+          "file": "mapache-adulto-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128532
+        },
+        "f": {
+          "file": "mapache-adulto-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128560
+        }
+      },
+      "viejo": {
+        "m": {
+          "file": "mapache-viejo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128480
+        },
+        "f": {
+          "file": "mapache-viejo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128504
+        }
+      },
+      "enfermo": {
+        "m": {
+          "file": "mapache-enfermo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128604
+        },
+        "f": {
+          "file": "mapache-enfermo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 128580
+        }
+      }
+    },
+    "oso": {
+      "cria": {
+        "m": {
+          "file": "oso-cria-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143260
+        },
+        "f": {
+          "file": "oso-cria-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143268
+        }
+      },
+      "joven": {
+        "m": {
+          "file": "oso-joven-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143336
+        },
+        "f": {
+          "file": "oso-joven-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143332
+        }
+      },
+      "adulto": {
+        "m": {
+          "file": "oso-adulto-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143228
+        },
+        "f": {
+          "file": "oso-adulto-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143288
+        }
+      },
+      "viejo": {
+        "m": {
+          "file": "oso-viejo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143232
+        },
+        "f": {
+          "file": "oso-viejo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143244
+        }
+      },
+      "enfermo": {
+        "m": {
+          "file": "oso-enfermo-m.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143296
+        },
+        "f": {
+          "file": "oso-enfermo-f.glb",
+          "scale": 1,
+          "locomotion": "ground",
+          "animations": [
+            "idle",
+            "walk",
+            "run",
+            "sleep",
+            "eat",
+            "drink",
+            "death"
+          ],
+          "bytes": 143256
+        }
+      }
+    }
+  }
+}

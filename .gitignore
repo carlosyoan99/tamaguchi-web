@@ -26,3 +26,4 @@ dist-ssr
 # Artefactos del entorno
 .agents/
 skills-lock.json
+.tmp/

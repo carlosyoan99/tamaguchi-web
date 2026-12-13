@@ -1,59 +1,97 @@
-# Tamaguchi Web
+# Tamaguchi Mundo
 
-Mascota virtual en pixel art con una red neuronal pequeña que vive en el
-navegador y aprende hábitos de ti. El Blob sigue vivo entre visitas: si cierras
-la pestaña, al volver ha pasado el tiempo.
+Simulación local de animales en 3D. No hay backend, LLM ni telemetría. Tú eres
+administrador y observador: los animales deciden solos con IA de utilidad.
 
-Estado actual: **v0.2.1** (correcciones y completado de la v0.2.0). El plan de fases hasta
-1.0 está en la documentación del proyecto.
+Estado actual: **v1.3.0**.
+
+## Qué incluye
+
+- 24 animales iniciales, 8 especies y 15 locaciones.
+- IA de utilidad, relaciones, roles, salud, enseñanza, parejas, embarazo y genética.
+- Contratos tipados `Snapshot`, `Intent`, `PublicState` y `Command`.
+- Percepción 3D con vista, oído y olfato. La vista usa línea de visión.
+- Navmesh 3D con coste por pendiente, agua, vuelo y saltos.
+- Pathfinding entre locaciones y planes de varios pasos.
+- Rumores, reputación local y Riesgos por locación.
+- Clima, estaciones, día/noche y catástrofes que cambian el mundo.
+- Hacinamiento reducido con zonas duplicadas y reparto de animales.
+- Vista 3D con Three.js, cámaras órbita, seguimiento, libre y cine, y terreno con altura.
+- La cámara libre usa WASD, Q/E para subir o bajar y arrastre para mirar.
+- La cámara no atraviesa el terreno.
+- Ocho modelos GLB propios, uno por especie; el modelo procedural queda como respaldo.
+- Animaciones `idle`, `walk`, `run` y `sleep` ligadas a la acción simulada.
+- LOD visual de tres niveles por distancia 3D.
+- Botón de pantalla completa para la simulación. En modo administrar se ven las llamadas de dibujo, los animales visibles, los que usan GLB y el reparto por LOD.
+- Grafo social en canvas con filtro de especie y fuerza mínima.
+- Vista 2D de respaldo con las mismas locaciones.
+- Tick en Web Worker, LOD y guardado determinista por semilla.
+- Inspector con resumen, relaciones, memoria, habilidades, red neuronal, linaje y decisión.
+- Lista de animales con estadísticas y acciones por animal o para todos.
+- Modos observar/inspeccionar/administrar, atajos, sonido y opciones de accesibilidad.
+- Guardado en localStorage y copia en IndexedDB. Sin datos que salgan del equipo.
+- CSP local en la compilación: solo recursos del mismo origen.
 
 ## Stack
 
-- Vite 8 + React 19 + TypeScript (`strict`)
-- Zustand 5 para el estado; guardado propio versionado en localStorage
-- Red neuronal 16-16-12-7 en TypeScript puro, sin dependencias
-- Motor de ticks: 1 tick = 1 minuto simulado, con simulación offline
-- Vitest + fast-check para las pruebas
+- Vite 8 + React 19 + TypeScript estricto.
+- Zustand 5 para el estado.
+- Three.js para la escena 3D y `GLTFLoader` para los modelos.
+- Modelos propios en `public/assets/animals/` con su `manifest.json`.
+- Web Worker para el tick del mundo.
+- Vitest para las pruebas.
+- Sin backend, sin LLM y sin telemetría.
 
 ## Comandos
 
 ```bash
 npm install
-npm run dev      # servidor de desarrollo
-npm test         # pruebas (Vitest)
-npm run build    # comprueba tipos y construye
-npm run lint     # oxlint
+npm run dev            # servidor de desarrollo
+npm test               # pruebas
+npm run build          # comprueba tipos y construye
+npm run lint           # oxlint
 ```
 
-## Cómo jugar
+## Cómo usarlo
 
-- **Alimentar / dar agua / jugar / limpiar / acariciar / dormir** cuidan al Blob
-  y dan monedas (más monedas si es urgente).
-- La red aprende de lo que haces y, cuando no estás, vive con lo aprendido.
-- `Ctrl+Shift+D` o `?debug=1` abre el panel oculto: última decisión, salidas de
-  la red, vector de estado, replay y entrenamientos.
+- **Mundo**: observa la simulación, pausa, cambia velocidad y salta de día.
+- **Animales**: abre la lista, revisa estadísticas y alimenta o cura a un animal
+  o a todos.
+- **Inspeccionar**: selecciona un animal en el mapa o en la lista para ver sus
+  necesidades, salud, relaciones, memoria, habilidades, linaje y última decisión.
+- **Administrar**: crea, cura, hiere, muta, teletransporta, empareja, embaraza,
+  elimina, cambia reglas, desata catástrofes y ajusta la población.
+- **Clima y hora**: cambia el clima, usa Amanecer/Noche y observa el mapa y la
+  escena 3D.
+- **Guardar/Exportar/Importar**: conserva la simulación en el navegador o en un
+  archivo local.
 
-## Documentación
+## Atajos
 
-- [`docs/README.md`](docs/README.md) — índice de la documentación.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — estado de las versiones.
-- [`docs/DISENO.md`](docs/DISENO.md) — arquitectura, tiempo, stats, red y
-  correcciones de la auditoría.
-- [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — historial de versiones.
-- [`docs/GUIA_USUARIO.md`](docs/GUIA_USUARIO.md) y
-  [`docs/GUIA_LABORATORIO.md`](docs/GUIA_LABORATORIO.md) — guías.
-- [`docs/versions/`](docs/versions/) — un archivo por versión.
+- `Espacio`: pausar o reanudar.
+- `Tab`: cambiar modo de interfaz.
+- `M`: cambiar entre vista 3D y 2D.
+- `F`: seguir al animal seleccionado.
+- `V`: activar la cámara libre.
+- `S`: guardar.
+- `1`, `2`, `3`: velocidad x1, x10, x60.
+- `Esc`: quitar la selección.
 
 ## Estructura
 
-```
+```text
 src/
-├── ai/           neural-net.ts, brain.ts, instinct.ts, rng.ts
-├── game/         engine.ts, state.ts, stats.ts, lifecycle.ts, mood.ts, time.ts
-├── actions/      owner.ts, pet.ts
-├── storage/      save.ts (esquema, migraciones, programador)
-├── ui/           Pet, Stats, Actions, Needs, Onboarding, BrainPanel, Icon
-├── store.ts      orquesta reloj, catch-up, persistencia y laboratorio
-└── types.ts
-tests/            unit, property, sim y fixtures
+├── sim/    tipos, catálogo, mundo, IA, tick, guardado, store y worker
+├── ui/     panel del mundo, escena 3D y sonidos
+├── App.tsx
+└── main.tsx
+tests/
+└── sim/    pruebas de la simulación actual
+docs/       diseño, guías, versiones y changelog
 ```
+
+## Documentación
+
+- [`docs/README.md`](docs/README.md) — índice de documentación.
+- [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — historial de versiones.
+- [`docs/versions/1.2.3.md`](docs/versions/1.2.3.md) — cambios de esta versión.

@@ -6,4 +6,3 @@
   con tope de 72 h simuladas y protección de salud (offlineProtection).
 - **Consecuencias**: sin deriva acumulada; no se mata al pet por una pestaña
   cerrada largo tiempo.
-EOF

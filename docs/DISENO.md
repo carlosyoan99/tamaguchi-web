@@ -1,6 +1,11 @@
-# Tamaguchi Web — Diseño y arquitectura (fase 0.1.x)
+# Tamaguchi Web — Diseño y arquitectura (fase 0.6.x)
 
-Estado: **v0.1.1** · Última actualización: 2026-12-03
+Estado: **v0.6.2** · Última actualización: 2026-12-04
+
+> Documento histórico. Describe la mascota clásica y su red 16-16-12-7, que ya
+> no existe en el código. El producto actual es Tamaguchi Mundo (v1.3.0), con
+> red 10-8-8 por animal en `src/sim/neural.ts`. Ver `README.md` y
+> `docs/versions/1.3.0.md`.
 
 Este documento describe lo que está construido hoy, no lo que se planea. El plan
 de fases hasta 1.0 vive en el documento de ingeniería del proyecto; aquí se
@@ -23,9 +28,9 @@ resultado (caja negra), con todas las tripas en un panel de debug oculto.
 | Build        | Vite 8 + React 19 + TypeScript (strict)                  |
 | Estado       | Zustand 5, sin middleware `persist` (guardado explícito) |
 | Red neuronal | TypeScript puro, sin dependencias                        |
-| Persistencia | localStorage con `schemaVersion` y migraciones           |
+| Persistencia | Dexie/IndexedDB (esquema v7) + caché localStorage        |
 | Pruebas      | Vitest + fast-check                                      |
-| Estilo       | CSS (pixel art llega en v0.2)                            |
+| Estilo       | CSS pixel art                                            |
 
 ## 3. Estructura
 
@@ -42,14 +47,28 @@ src/
 │   ├── stats.ts        # decaimiento, salud, etapas
 │   ├── lifecycle.ts    # etapas, muerte, ε por edad
 │   ├── mood.ts         # estado de ánimo para el sprite
-│   └── time.ts         # tiempo real → minutos simulados
+│   ├── time.ts         # tiempo real → minutos simulados
+│   ├── care.ts         # popó, enfermedad, llamadas y diario
+│   ├── shop.ts         # items, compras y durabilidad
+│   ├── decoration.ts   # decoraciones y bono pasivo
+│   ├── achievements.ts # logros declarativos
+│   ├── calendar.ts     # días simulados y vacaciones
+│   ├── memorial.ts     # entradas y recorte del memorial
+│   ├── map.ts          # zonas, rejilla y efectos
+│   ├── species.ts      # perro/gato y creación por tipo
+│   ├── social.ts       # vínculo, proximidad y cooperación
+│   ├── genetics.ts     # herencia de cerebro/rasgos y genealogía
+│   ├── breeding.ts     # reproducción y cría
+│   └── sound.ts        # beep opt-in
 ├── actions/
 │   ├── owner.ts        # acciones del jugador (puras)
 │   └── pet.ts          # acciones autónomas (puras)
 ├── storage/
-│   └── save.ts         # esquema, migraciones y programador de guardado
-├── ui/                 # Pet, Stats, Actions, DebugPanel
-├── store.ts            # orquestación: reloj, catch-up, guardado
+│   ├── save.ts         # esquema v7, migraciones y programador
+│   ├── db.ts           # Dexie normalizado + fallback en memoria
+│   └── boot.ts         # hidratación Dexie → localStorage
+├── ui/                 # tabs: Pet, Stats, Actions, BrainPanel, Shop, Family…
+├── store.ts            # orquestación: reloj, catch-up, mascotas y guardado
 └── types.ts
 tests/
 ├── unit/ property/ sim/ fixtures/
@@ -166,12 +185,20 @@ objetos globales: la UI importa `getBrain()` del store.
 
 ## 8. Persistencia
 
-Un único guardado automático en `tamaguchi-save` (`schemaVersion: 1`).
+Dexie/IndexedDB es la copia principal (`schemaVersion: 7`); localStorage actúa
+como caché de arranque síncrono. Al iniciar, `storage/boot.ts` hidrata la caché
+desde Dexie o migra localStorage verificando que el contenido coincide.
 
 - Escritura como máximo cada 10 s reales; forzada tras una acción del dueño, al
   ocultar la pestaña y al cerrarla.
-- Migración desde v0.1 (zustand `persist`, red de 14 entradas): se conserva la
-  partida y se descartan los pesos incompatibles, con aviso.
+- Tablas Dexie: `saves` (con copia `backup`), `brains`, `replay`, `diary`,
+  `settings` y `memorial`.
+- Migraciones encadenadas: v0.1 → v1 → … → v6 → v7. Se conservan partida,
+  monedas, mascotas, cerebros, inventario, logros y memorial.
+- El guardado v7 incluye `pets`/`mascotas`, `brains`/`cerebros`, `activePetId`,
+  `activePet`/`mascotaActiva`, `vinculo` y los campos de crianza
+  (`padres`, `rasgos`, `herencia`).
+- Cada mascota tiene `id` estable; los cerebros se indexan por ese id.
 - JSON inválido o versión desconocida → partida nueva con aviso; nunca una
   excepción que deje la app inservible.
 
@@ -208,9 +235,11 @@ Desviaciones conscientes respecto al plan:
 ## 10. Pruebas
 
 ```bash
-npm test          # 50 pruebas
-npm run build     # tsc strict + build de producción
-npm run lint      # oxlint
+npm test               # 159 pruebas
+npm run test:coverage  # cobertura con umbrales
+npm run build          # tsc strict + build de producción
+npm run lint           # oxlint
+npm run sim            # simulación 100 semillas × 54 días
 ```
 
 | Grupo                            | Qué cubre                                           |
@@ -224,15 +253,17 @@ npm run lint      # oxlint
 | `tests/unit/pet-actions.test.ts` | `deambular`, `buscar_dueno`, sueño                  |
 | `tests/unit/persistence.test.ts` | ≤ 7 escrituras/min, replay, migración real          |
 | `tests/unit/store.test.ts`       | La imitación solo ocurre con éxito                  |
-| `tests/property/stats.test.ts`   | Invariantes de stats y pesos con fast-check         |
 | `tests/sim/survival.test.ts`     | 100 semillas × 54 días + red real                   |
+| `tests/unit/social.test.ts`      | Vínculo acotado, cooperación y proximidad           |
+| `tests/unit/genetics.test.ts`    | Herencia determinista, rasgos y clamp               |
+| `tests/unit/breeding.test.ts`    | Crianza, padres y cerebro hijo                      |
+| `tests/unit/calendar.test.ts`    | Días simulados y vacaciones                         |
+| `tests/unit/memorial.test.ts`    | Entradas y recorte a 20                             |
+| `tests/unit/map.test.ts`         | Zonas, rejilla y efectos                            |
+| `tests/unit/db.test.ts`          | Dexie con fallback en memoria                       |
+| `tests/unit/db-indexeddb.test.ts` | Dexie real con seis tablas y copia rotativa        |
 
-## 11. Siguiente fase (v0.2.0)
-
-Pistas ambientales, diario vago, sprites pixel art y peticiones del pet. Ver el
-documento de fases para los criterios de salida.
-
-## 12. v0.2.0 — sistemas clásicos
+## 11. v0.2.0 — sistemas clásicos
 
 - `src/game/care.ts`: popó, peso, enfermedad, circadiano, care calls, diario.
 - `src/actions/owner.ts`: snacks, reprender, luz, responder llamada.
@@ -240,3 +271,52 @@ documento de fases para los criterios de salida.
 - `Pet` ampliado con luz, popó, peso, enfermedad, llamadaActiva, careMistakes,
   disciplina, snacksHoy, diario, estadoAnimo.
 - Guardado v2 ampliado con los nuevos campos y migración.
+
+## 12. v0.3.x — recompensa real, minijuegos y PWA
+
+- Recompensa real de acciones autónomas y minijuegos con tope diario.
+- Avisos locales opt-in, service worker e iconos PWA.
+
+## 13. v0.4.0 — tienda, decoración, logros y Dexie
+
+- Tienda con durabilidad y compra atómica desde el store.
+- Decoración con bono pasivo aplicado en el motor, 14 logros declarativos con
+  recompensa de +20 monedas, calendario/vacaciones con decaimiento al 30 % y
+  memorial con recorte a 20.
+- Persistencia v7, Dexie con seis tablas, copia rotativa y migración verificada.
+
+## 14. v0.5.0 — segunda mascota y vínculo
+
+- Hasta 2 mascotas activas con `Pet.id` estable y `activePetId`.
+- `brains: Record<PetId, Brain>`: un cerebro por mascota sin acoplamiento por
+  índice.
+- Especie gato por datos; vínculo −100…+100; imitación entre mascotas (0.3) y
+  acción “Jugar juntas” (+5).
+- Guardado v5 y migración v4 → v5.
+
+## 15. v0.6.0 — crianza y herencia
+
+- Herencia configurable del cerebro (0–100 %) con ruido gaussiano σ = 0.02 y
+  hasta 10 % del replay con peso 0.3; reproducible por semilla.
+- Rasgos heredables con mutación, padres/progenitores y nodos de genealogía.
+- Reproducción solo con adultas, vínculo ≥ 60, salud ≥ 70 y recursos ≥ 20; la
+  cría ocupa el segundo espacio activo.
+- Guardado v6 y migración v5 → v6; v0.6.1 añade identidad y esquema v7.
+- Pestaña Familia y pruebas de los módulos de v0.4/v0.5/v0.6.
+
+## 16. v0.6.2 — deuda funcional y hábitat
+
+- `traitModifiers` conecta los rasgos al decaimiento, las acciones y la
+  exploración sin cambiar el esquema de guardado.
+- `actions/items.ts`: comida, snack, medicina y juguetes validan muerte, huevo,
+  enfermedad e inventario antes de mutar; el store consume el item de forma
+  atómica.
+- `storage/export.ts`: sobre `tamaguchi-save` con versión, fecha, checksum
+  SHA-256 (fallback FNV-1a) y copia previa antes de importar.
+- `game/social.ts`: cercanía por distancia Manhattan y
+  `autonomousSocialMinute` para jugar, pelear por escasez y cuidar durante tick
+  y catch-up.
+- `ui/Habitat.tsx`: mapa 16×12 con todas las mascotas, zona, posición, vínculo
+  y últimas entradas del diario; el layout aprovecha hasta 1180 px.
+- La UI mantiene botones nativos, foco visible, etiquetas `aria` y estados
+  `aria-pressed`; no se añaden fuentes ni assets externos.

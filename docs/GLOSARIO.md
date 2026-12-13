@@ -18,4 +18,11 @@
 - **Laboratorio**: panel para inspeccionar y manipular el cerebro.
 - **Memorial**: registro de mascotas fallecidas (v0.4.0).
 - **Seed**: semilla PRNG del cerebro; determina el comportamiento inicial.
-EOF
+- **Vínculo**: afinidad compartida entre dos mascotas activas, de −100 a +100
+  (v0.5.0).
+- **Herencia**: porcentaje (0–100 %) del cerebro de los padres que se mezcla en
+  la cría frente al ruido/mutación (v0.6.0).
+- **Huevo**: estado inicial de una cría; eclosiona tras 60 minutos simulados y
+  no recibe cuidados mientras tanto (v0.6.0).
+- **Genealogía**: árbol de hasta 3 generaciones con cría, padres y abuelos
+  (v0.6.0).

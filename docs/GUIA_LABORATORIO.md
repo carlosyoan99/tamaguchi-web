@@ -2,52 +2,55 @@
 
 ## Qué es
 
-El cerebro es una red 16-16-12-7 que aprende por imitación supervisada de las
-acciones del dueño. El laboratorio permite inspeccionarla, manipularla y
-compararla.
+Cada animal tiene una red neuronal propia de tres capas (10 entradas, 8 neuronas
+ocultas y 8 salidas). La red no decide sola: da un sesgo a la IA de utilidad. La
+utilidad sigue cuidando el hambre, la sed, el sueño y la seguridad.
 
-## Pesos
+La semilla del mundo es fija, así que la misma partida da el mismo resultado.
 
-- Topología: 16 entradas, 16 ocultas, 12 ocultas, 7 salidas.
-- Semilla PRNG visible; determinismo reproducible.
-- Exportar: descarga `tamaguchi-brain-<semilla>.json` con schema, topología,
-  seed, pesos, replay y contadores.
-- Importar: valida dimensiones, finitud, replay (≤ 500) y acción en rango.
-  Rechaza NaN, topologías incompatibles y replay demasiado grande.
+## Pestaña «red»
 
-## Forzar acciones
+Abre un animal y entra en la pestaña **red**. Muestra las 8 salidas de su red:
+comer, beber, dormir, socializar, explorar, cazar, cuidar y pelear.
 
-Ejecuta una acción del pet sin entrenar la red ni imitar. Útil para probar
-reacciones y generar datos.
+- Un valor alto significa que la red empuja esa acción.
+- La utilidad puede seguir eligiendo otra acción si una necesidad es urgente.
+- Dos animales de la misma especie tienen redes distintas desde el nacimiento.
 
-## Reiniciar cerebro
+## Pestaña «decisión»
 
-Crea una red nueva con otra semilla y vacía el replay y los hábitos, pero
-conserva la partida (pet, monedas, tiempo).
+Muestra la última decisión del animal y la puntuación de cada acción candidata.
+Sirve para ver por qué eligió esa acción.
+
+## Pestaña «memoria»
+
+Lista los recuerdos recientes con día, tipo e impacto. Algunos guardan la
+posición 3D donde ocurrió el suceso.
+
+## Percepción
+
+El inspector muestra cuántos animales ve, oye y huele, y el radio de cada
+sentido. La vista usa línea de visión: el terreno y las cuevas tapan.
+
+## Administración
+
+En modo administrar puedes:
+
+- curar o alimentar a un animal, o a todos;
+- cambiar reglas del mundo: agresividad, escasez, natalidad y clima;
+- cambiar la hora y avanzar un día;
+- guardar, exportar e importar la partida;
+- reiniciar el mundo con otra semilla.
 
 ## Velocidad
 
-Multiplica el paso del tiempo solo en esta sesión: ×1, ×10, ×60. A ×60 un
-minuto real equivale a una hora simulada. No se persiste entre sesiones.
+×1, ×10 y ×60. A ×60 un minuto real equivale a una hora simulada. No se persiste
+entre sesiones.
 
-## Comparación A/B
+## Rendimiento
 
-A es el cerebro en uso; B es una red nueva sin entrenar con otra semilla.
-Ambos reciben el mismo estado actual y se muestran sus probabilidades por
-acción. Botón «Nueva semilla B» para regenerar B.
+En modo administrar la barra muestra FPS, llamadas de dibujo, animales visibles,
+animales con modelo GLB y el reparto por LOD visual.
 
-## Hábitos
-
-Agrupa el replay por contexto (franja horaria, hambre y energía) y muestra la
-acción más frecuente con hits y confianza. Solo se listan contextos con al
-menos 2 observaciones.
-
-## Métricas
-
-- Pérdida (cross-entropy media sobre muestra del replay).
-- Acierto imitando (top-1).
-- Entropía normalizada de la política (0 segura, 1 uniforme).
-- Contadores instinto / red / exploración.
-- Latencia última y media por decisión de red.
-- Estabilidad: todos los pesos finitos (sin NaN).
-EOF
+El LOD visual no reduce la inteligencia: un animal lejano sigue decidiendo y
+aprendiendo en el Worker.

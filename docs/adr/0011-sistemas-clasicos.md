@@ -25,4 +25,3 @@ diario vago y pistas ambientales.
 - Mayor fidelidad al Tamagotchi clásico sin añadir LLM.
 - Reproducibilidad de simulaciones mantenida (PRNG semillado).
 - Cobertura y arneses añadidos (V8, umbral 80 %).
-EOF

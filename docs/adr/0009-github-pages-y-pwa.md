@@ -6,4 +6,3 @@
   `deploy-pages`. PWA instalable a partir de v0.3.0.
 - **Consecuencias**: la demo funciona en cualquier subruta; sin service worker
   hasta v0.3.0.
-EOF

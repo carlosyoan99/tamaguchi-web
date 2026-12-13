@@ -6,4 +6,3 @@
   global, Vitest para pruebas.
 - **Consecuencias**: build rápido, tipado fuerte, estado simple sin boilerplate.
   Sin SSR ni framework full-stack; despliegue estático en GitHub Pages.
-EOF
