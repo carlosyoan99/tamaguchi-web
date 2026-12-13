@@ -1,4 +1,5 @@
 import { animalPosition3D, distance3D, hasLineOfSight } from './map3d';
+import { SpatialHashGrid } from './spatial';
 import type { Animal, SpeciesId } from './types';
 
 export interface Senses {
@@ -50,10 +51,41 @@ export function perceive(observer: Animal, target: Animal): Perception {
   };
 }
 
-export function countPerceived(observer: Animal, animals: Animal[]): { visible: number; heard: number; smelled: number } {
+export function buildPerceptionIndex(animals: Animal[]): SpatialHashGrid {
+  const grid = new SpatialHashGrid(6);
+  for (const animal of animals) {
+    if (!animal.viva) continue;
+    const pos = animalPosition3D(animal);
+    grid.insert({ id: animal.id, locationId: animal.ubicacion, x: pos.x, y: pos.y, z: pos.z });
+  }
+  return grid;
+}
+
+export function countPerceived(
+  observer: Animal,
+  animals: Animal[],
+  index?: SpatialHashGrid,
+): { visible: number; heard: number; smelled: number } {
   let visible = 0;
   let heard = 0;
   let smelled = 0;
+  const senses = SENSES[observer.especie];
+  const maxR = Math.max(senses.vista, senses.oido, senses.olfato);
+  const pos = animalPosition3D(observer);
+  const candidates = index ? index.queryRadius(pos.x, pos.y, pos.z, maxR).map((i) => i.id) : null;
+  if (candidates) {
+    const byId = new Map(animals.map((a) => [a.id, a]));
+    for (const id of candidates) {
+      if (id === observer.id) continue;
+      const other = byId.get(id);
+      if (!other) continue;
+      const p = perceive(observer, other);
+      if (p.visible) visible += 1;
+      if (p.oido) heard += 1;
+      if (p.olfato) smelled += 1;
+    }
+    return { visible, heard, smelled };
+  }
   for (const other of animals) {
     if (other.id === observer.id) continue;
     const p = perceive(observer, other);
