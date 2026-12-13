@@ -1,7 +1,8 @@
 import { mulberry32, type Rng } from './rng';
 import { BRAIN_OUTPUTS, createBrain, evaluateBrain, inheritBrain, mutateBrain, trainBrain } from './neural';
 import { findRoute3D } from './navmesh';
-import { perceive, countPerceived } from './perception';
+import { perceive, countPerceived, buildPerceptionIndex } from './perception';
+import type { SpatialHashGrid } from './spatial';
 import { animalPosition3D } from './map3d';
 import { DEFAULT_RULES, LOCATIONS, LOCATION_LIST, SPECIES, SPECIES_LIST } from './catalog';
 import type {
@@ -580,12 +581,12 @@ function candidate(_animal: Animal, action: SimActionId, score: number, target: 
 
 /** Puntúa todas las acciones disponibles. Exportado para el inspector y tests. */
 /** Entradas de la red neuronal: necesidades, salud, personalidad y noche. */
-export function brainInputsFor(world: World, animal: Animal): number[] {
+export function brainInputsFor(world: World, animal: Animal, perceptionIndex?: SpatialHashGrid): number[] {
   const n = animal.necesidades;
   const h = animal.salud;
   const p = animal.personalidad;
   const night = world.minuto >= 20 * 60 || world.minuto < 6 * 60;
-  const perceived = countPerceived(animal, world.animales).visible;
+  const perceived = countPerceived(animal, world.animales, perceptionIndex).visible;
   const resources = Math.min(1, (animal.inventario.comida + animal.inventario.materiales + animal.inventario.medicina) / 5);
   const risk = LOCATIONS[animal.ubicacion].riesgo;
   const recentMemory = animal.memoria.length > 0
@@ -619,7 +620,7 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-export function scoreActions(world: World, animal: Animal): Candidate[] {
+export function scoreActions(world: World, animal: Animal, perceptionIndex?: SpatialHashGrid): Candidate[] {
   const n = animal.necesidades;
   const p = animal.personalidad;
   const s = animal.habilidades;
@@ -779,7 +780,7 @@ export function scoreActions(world: World, animal: Animal): Candidate[] {
 
   // Cada animal tiene su propia red neuronal. Sus salidas sesgan la utilidad
   // sin sustituir las necesidades ni las relaciones.
-  const brainOutputs = evaluateBrain(animal.cerebro, brainInputsFor(world, animal));
+  const brainOutputs = evaluateBrain(animal.cerebro, brainInputsFor(world, animal, perceptionIndex));
   const minU = list.reduce((m, c) => Math.min(m, c.score), Infinity);
   const maxU = list.reduce((m, c) => Math.max(m, c.score), -Infinity);
   const rangeU = Math.max(1e-6, maxU - minU);
@@ -795,8 +796,8 @@ export function scoreActions(world: World, animal: Animal): Candidate[] {
   return biased.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
 }
 
-function chooseAction(world: World, animal: Animal, rng: Rng): Candidate {
-  const scores = scoreActions(world, animal);
+function chooseAction(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): Candidate {
+  const scores = scoreActions(world, animal, perceptionIndex);
   // Ruido pequeño para evitar rutinas idénticas sin perder determinismo.
   const jittered = scores.map((c, i) => ({ ...c, score: c.score + rng() * 3 - i * 0.001 }));
   jittered.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
@@ -1168,9 +1169,9 @@ function applyNeeds(world: World, animal: Animal): void {
   animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.01);
 }
 
-function decideAndStart(world: World, animal: Animal, rng: Rng): void {
-  const decision = chooseAction(world, animal, rng);
-  const inputs = brainInputsFor(world, animal);
+function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
+  const decision = chooseAction(world, animal, rng, perceptionIndex);
+  const inputs = brainInputsFor(world, animal, perceptionIndex);
   const actionIndex = BRAIN_OUTPUTS.indexOf(decision.action as (typeof BRAIN_OUTPUTS)[number]);
   if (animal.aprendizaje) {
     animal.aprendizaje.pending = {
@@ -1194,7 +1195,7 @@ function decideAndStart(world: World, animal: Animal, rng: Rng): void {
     minuto: world.minuto,
     accion: decision.action,
     motivo: decision.target ? `objetivo: ${decision.target.nombre}` : 'necesidad propia',
-    puntuaciones: scoreActions(world, animal)
+    puntuaciones: scoreActions(world, animal, perceptionIndex)
       .slice(0, 5)
       .map((c) => ({ accion: c.action, score: Math.round(c.score * 10) / 10 })),
   };
@@ -1236,7 +1237,7 @@ function applyLocationRisk(world: World, animal: Animal, rng: Rng): void {
   }
 }
 
-function simulateAnimal(world: World, animal: Animal, rng: Rng): void {
+function simulateAnimal(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
   if (!animal.viva) return;
   applyNeeds(world, animal);
   applyLocationRisk(world, animal, rng);
@@ -1258,7 +1259,7 @@ function simulateAnimal(world: World, animal: Animal, rng: Rng): void {
   }
 
   if (!animal.accion) {
-    decideAndStart(world, animal, rng);
+    decideAndStart(world, animal, rng, perceptionIndex);
   }
 
   if (animal.accion) {
@@ -1431,12 +1432,13 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
     }
     const absoluteMinute = world.dia * 1440 + world.minuto;
     const rng = mulberry32((world.seed ^ Math.imul(absoluteMinute, 0x9e3779b1)) >>> 0);
+    const perceptionIndex = world.animales.length > 20 ? buildPerceptionIndex(world.animales) : undefined;
     for (const animal of world.animales) {
       if (!animal.viva) continue;
       // LOD: con poblaciones grandes, los animales lejos del foco se
       // actualizan un tercio de las veces y solo con necesidades y acciones.
       if (lod && animal.ubicacion !== foco && absoluteMinute % 3 !== 0) continue;
-      simulateAnimal(world, animal, rng);
+      simulateAnimal(world, animal, rng, perceptionIndex);
     }
     // Limpieza de muertos recientes.
     for (const animal of world.animales) {
