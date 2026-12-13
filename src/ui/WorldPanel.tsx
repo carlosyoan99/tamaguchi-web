@@ -674,7 +674,9 @@ export function WorldPanel() {
   };
 
   return (
-    <section className={`world-panel ${altoContraste ? 'high-contrast' : ''} ${reducirMovimiento ? 'reduce-motion' : ''}`} aria-labelledby="world-title">
+    <>
+      <a href="#world-main" className="skip-link">Saltar al contenido principal</a>
+      <section id="world-main" className={`world-panel ${altoContraste ? 'high-contrast' : ''} ${reducirMovimiento ? 'reduce-motion' : ''}`} aria-labelledby="world-title">
       <div className="world-head">
         <div>
           <p className="world-kicker">Simulación 1.3 · administrador</p>
@@ -1074,5 +1076,6 @@ export function WorldPanel() {
         </ul>
       </div>
     </section>
+    </>
   );
 }
