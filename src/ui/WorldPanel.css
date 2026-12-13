@@ -52,21 +52,62 @@
   color: #8f8fae;
 }
 
-.world-controls {
+.world-controls, .world-navbar {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
   margin: 14px 0 10px;
 }
-.world-controls button {
+.world-navbar select {
+  padding: 6px 8px;
+  font-size: 12px;
+  background: #1c1c33;
+  color: #eee;
+  border: 1px solid #3a3a5c;
+  border-radius: 6px;
+}
+.world-navbar button {
   padding: 6px 10px;
   font-size: 12px;
 }
-.world-controls button.active {
+.world-navbar button.active {
   background: #4a4a7a;
   border-color: #8a8ac0;
   color: #ffd479;
+}
+.world-menu {
+  position: relative;
+}
+.world-menu summary {
+  cursor: pointer;
+  padding: 6px 10px;
+  font-size: 12px;
+  list-style: none;
+  border: 1px solid #3a3a5c;
+  border-radius: 6px;
+  background: #1c1c33;
+  color: #eee;
+}
+.world-menu summary::-webkit-details-marker {
+  display: none;
+}
+.world-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+  padding: 8px;
+  background: #1c1c33;
+  border: 1px solid #3a3a5c;
+  border-radius: 8px;
+  z-index: 100;
+}
+.world-menu-panel button {
+  text-align: left;
 }
 .world-sep {
   width: 1px;

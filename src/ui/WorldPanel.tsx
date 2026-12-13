@@ -704,77 +704,49 @@ export function WorldPanel() {
         <small className="world-note">Tab modo · M vista · F seguir · V libre · S guardar · 1/2/3 velocidad · Mayús+F pantalla completa · Esc deseleccionar</small>
       </div>
 
-      <div className="world-controls" role="toolbar" aria-label="Controles de simulación">
+      <nav className="world-navbar" aria-label="Controles de simulación">
         <button type="button" onClick={() => setPaused(!world.pausado)}>
           {world.pausado ? 'Reanudar' : 'Pausar'}
         </button>
-        <button type="button" className={vista === '3d' ? 'active' : ''} onClick={() => setVista('3d')}>
-          Vista 3D
-        </button>
-        <button type="button" className={vista === '2d' ? 'active' : ''} onClick={() => setVista('2d')}>
-          Vista 2D
-        </button>
-        <button
-          type="button"
-          className={inmersivo ? 'active' : ''}
-          onClick={alternarPantallaCompleta}
-          aria-pressed={inmersivo}
-          title="Pantalla completa (Shift+F)"
-        >
-          {inmersivo ? 'Salir de pantalla completa' : 'Pantalla completa'}
-        </button>
-        <button type="button" className={cameraMode === 'orbita' ? 'active' : ''} onClick={() => setCameraMode('orbita')}>
-          Órbita
-        </button>
-        <button type="button" className={cameraMode === 'seguir' ? 'active' : ''} onClick={() => setCameraMode('seguir')}>
-          Seguir
-        </button>
-        <button type="button" className={cameraMode === 'libre' ? 'active' : ''} onClick={() => setCameraMode('libre')}>
-          Libre
-        </button>
-        <button type="button" className={cameraMode === 'cine' ? 'active' : ''} onClick={() => setCameraMode('cine')}>
-          Cine
-        </button>
-        <button type="button" className={mostrarMascotas ? 'active' : ''} onClick={() => setMostrarMascotas((v) => !v)}>
-          Animales
-        </button>
-        <button type="button" className={mostrarGrafo ? 'active' : ''} onClick={() => setMostrarGrafo((v) => !v)}>
-          Grafo
-        </button>
-        <button type="button" className={panelOpciones ? 'active' : ''} onClick={() => setPanelOpciones((v) => !v)}>
-          Opciones
-        </button>
-        <button type="button" className={altoContraste ? 'active' : ''} onClick={() => setAltoContraste((v) => !v)}>
-          Alto contraste
-        </button>
-        <button type="button" className={reducirMovimiento ? 'active' : ''} onClick={() => setReducirMovimiento((v) => !v)}>
-          Reducir movimiento
-        </button>
+        <select value={vista} onChange={(e) => setVista(e.target.value as '3d' | '2d')} aria-label="Vista">
+          <option value="3d">Vista 3D</option>
+          <option value="2d">Vista 2D</option>
+        </select>
+        <select value={cameraMode} onChange={(e) => setCameraMode(e.target.value as 'orbita' | 'seguir' | 'libre' | 'cine')} aria-label="Cámara">
+          <option value="orbita">Órbita</option>
+          <option value="seguir">Seguir</option>
+          <option value="libre">Libre</option>
+          <option value="cine">Cine</option>
+        </select>
+        <select value={world.velocidad} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Velocidad">
+          <option value={1}>x1</option>
+          <option value={10}>x10</option>
+          <option value={60}>x60</option>
+        </select>
         <button type="button" className={sonido ? 'active' : ''} onClick={() => setSonido((v) => !v)}>
           Sonido {sonido ? 'on' : 'off'}
         </button>
-        {[1, 10, 60].map((speed) => (
-          <button
-            key={speed}
-            type="button"
-            className={world.velocidad === speed ? 'active' : ''}
-            onClick={() => setSpeed(speed)}
-          >
-            x{speed}
-          </button>
-        ))}
-        <span className="world-sep" />
-        <button type="button" onClick={() => setTime(world.dia + 1, world.minuto)}>+1 día</button>
-        <button type="button" onClick={() => setTime(world.dia, 6 * 60)}>Amanecer</button>
-        <button type="button" onClick={() => setTime(world.dia, 22 * 60)}>Noche</button>
-        <span className="world-sep" />
-        <button type="button" onClick={saveNow}>Guardar</button>
-        <button type="button" onClick={exportar}>Exportar</button>
-        <button type="button" onClick={importar}>Importar</button>
-        <button type="button" className="danger" onClick={() => { if (window.confirm('¿Reiniciar el mundo?')) resetWorld(); }}>
-          Reiniciar
+        <button type="button" className={inmersivo ? 'active' : ''} onClick={alternarPantallaCompleta}>
+          {inmersivo ? 'Salir' : 'Pantalla completa'}
         </button>
-      </div>
+        <details className="world-menu">
+          <summary>Más</summary>
+          <div className="world-menu-panel">
+            <button type="button" onClick={() => setMostrarMascotas((v) => !v)}>Animales</button>
+            <button type="button" onClick={() => setMostrarGrafo((v) => !v)}>Grafo</button>
+            <button type="button" className={panelOpciones ? 'active' : ''} onClick={() => setPanelOpciones((v) => !v)}>Opciones</button>
+            <button type="button" className={altoContraste ? 'active' : ''} onClick={() => setAltoContraste((v) => !v)}>Alto contraste</button>
+            <button type="button" className={reducirMovimiento ? 'active' : ''} onClick={() => setReducirMovimiento((v) => !v)}>Reducir movimiento</button>
+            <button type="button" onClick={() => setTime(world.dia + 1, world.minuto)}>+1 día</button>
+            <button type="button" onClick={() => setTime(world.dia, 6 * 60)}>Amanecer</button>
+            <button type="button" onClick={() => setTime(world.dia, 22 * 60)}>Noche</button>
+            <button type="button" onClick={saveNow}>Guardar</button>
+            <button type="button" onClick={exportar}>Exportar</button>
+            <button type="button" onClick={importar}>Importar</button>
+            <button type="button" className="danger" onClick={() => { if (window.confirm('¿Reiniciar el mundo?')) resetWorld(); }}>Reiniciar</button>
+          </div>
+        </details>
+      </nav>
 
       <div className="world-metrics">
         <span><strong>{stats.vivos}</strong> vivos</span>
