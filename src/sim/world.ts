@@ -483,6 +483,24 @@ function actionDuration(action: SimActionId): number {
 }
 
 function actionLocation(world: World, animal: Animal, action: SimActionId, target: Animal | null): LocationId {
+  const natural = actionLocationCore(world, animal, action, target);
+  // Evita amontonamiento: si el destino está saturado, busca una locación menos poblada.
+  const counts = new Map<LocationId, number>();
+  for (const loc of LOCATION_LIST) counts.set(loc.id, 0);
+  for (const a of world.animales) if (a.viva) counts.set(a.ubicacion, (counts.get(a.ubicacion) ?? 0) + 1);
+  if ((counts.get(natural) ?? 0) > 12) {
+    let best = natural;
+    let bestCount = Infinity;
+    for (const loc of LOCATION_LIST) {
+      const c = counts.get(loc.id) ?? 0;
+      if (c < bestCount) { bestCount = c; best = loc.id; }
+    }
+    return best;
+  }
+  return natural;
+}
+
+function actionLocationCore(world: World, animal: Animal, action: SimActionId, target: Animal | null): LocationId {
   switch (action) {
     case 'beber':
       return 'rio';
