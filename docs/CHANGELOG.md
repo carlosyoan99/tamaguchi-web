@@ -2,6 +2,60 @@
 
 Formato basado en Keep a Changelog. Versionado SemVer con pre-releases `0.x.y`.
 
+## [1.3.4] — 2026-12-13
+
+Historial completo, audio real, UI compacta y mejoras de diseño, SEO, seguridad y
+accesibilidad.
+
+### Añadido
+
+- Filtros de historial alineados con los tipos reales de eventos, hasta 300 registros.
+- Sonidos reales para conejo, lobo, búho, zorro, ciervo y oso; sintetizado para
+  castor y mapache; sonido ambiental periódico.
+- Navbar compacto con menú "Más" y selects para vista, cámara y velocidad.
+- Tokens de diseño y responsive para móvil.
+- Skip link y foco visible.
+- Meta tags, Open Graph, JSON-LD, robots.txt y sitemap.xml.
+
+### Cambiado
+
+- Panel de opciones lateral con botón de cierre.
+- Distribución inicial uniforme y dispersión al saturarse una ubicación.
+
+## [1.3.3] — 2026-12-13
+
+Validación y optimización: 200 animales, determinismo y migración.
+
+### Añadido
+
+- Pruebas de migración, determinismo y 200 animales.
+- Evitar amontonamiento en ubicaciones saturadas.
+
+### Cambiado
+
+- Distribución inicial uniforme por ubicación.
+
+## [1.3.2] — 2026-12-13
+
+Fitness normalizado, recombinación por bloques y mutación acotada.
+
+### Añadido
+
+- Fitness normalizado por componentes separados.
+- Recombinación por bloques de filas.
+- Mutación acotada y generaciones.
+
+## [1.3.1] — 2026-12-13
+
+Cerebro 20-24-22, recompensas y entrenamiento individual.
+
+### Añadido
+
+- Arquitectura 20-24-22 en `src/sim/neural.ts`.
+- Migración v1→v2 con copia de seguridad conceptual.
+- TD con factor de descuento, buffer circular y pesos configurables.
+- `BrainLearningState`, `generacion`, `aprendizaje`.
+
 ## [1.3.0] — 2026-12-13
 
 Infraestructura 3D: ocho modelos GLB propios, animaciones básicas, LOD de tres

@@ -20,10 +20,12 @@ hay backend, no hay LLM, no hay telemetría: todo es local.
 
 ## Estado global
 
-- Versión actual del código: **1.3.0** (simulación de animales con vista 3D
+- Versión actual del código: **1.3.3** (simulación de animales con vista 3D
   Three.js, modelos GLB con respaldo procedural, animaciones básicas, LOD de tres
   niveles, cámara orbital y de seguimiento, tick en Web Worker, IA de utilidad,
-  15 locaciones, clima y noche, menú de mascotas y guardado local).
+  15 locaciones, clima y noche, menú de mascotas, guardado local, cerebro
+  20-24-22 con migración, fitness, recombinación, mutación, audio real,
+  historial de 300 eventos y modo pantalla completa).
 - v0.1.0: esqueleto inicial.
 - v0.1.1: correcciones de auditoría, laboratorio, hábitos y onboarding.
 - v0.2.x: sistemas clásicos de cuidado, pistas, minijuegos y PWA.
@@ -54,5 +56,6 @@ hay backend, no hay LLM, no hay telemetría: todo es local.
 - Una versión solo se cierra cuando las seis condiciones de
   `docs/versions/x.y.z.md` §8 están verdes.
 - Sin LLM en ningún punto hasta 1.0.
-- La red del código actual es 10-8-8 (`src/sim/neural.ts`). Los documentos que
-  describen 16-16-12-7 son históricos del producto anterior.
+- La red del código actual es 20-24-22 (`src/sim/neural.ts`), migrada desde
+  10-8-8 con preservación de pesos. Los documentos que describen 16-16-12-7 son
+  históricos del producto anterior.

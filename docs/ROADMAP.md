@@ -18,7 +18,11 @@ Plan de reconciliación con el diseño original: [`PLAN_RECONCILIACION.md`](./PL
 | v1.1.0      | Autonomía social                | Implementada | [1.1.0.md](./versions/1.1.0.md)   |
 | v1.2.0      | Mundo: simulación de animales   | Implementada (2.5D) | [1.2.0.md](./versions/1.2.0.md)   |
 | v1.2.3      | Mundo ampliado y clima          | Implementada | [1.2.3.md](./versions/1.2.3.md)   |
-| v1.3.0      | Infraestructura 3D y modelos    | Implementada (3 especies) | [1.3.0.md](./versions/1.3.0.md)   |
+| v1.3.0      | Infraestructura 3D y modelos    | Implementada (8 especies) | [1.3.0.md](./versions/1.3.0.md)   |
+| v1.3.1      | Cerebro 20-24-22 y entrenamiento | Implementada | [1.3.1.md](./versions/1.3.1.md)   |
+| v1.3.2      | Fitness y recombinación | Implementada | [1.3.2.md](./versions/1.3.2.md)   |
+| v1.3.3      | Validación y optimización | Implementada | [1.3.3.md](./versions/1.3.3.md)   |
+| v1.3.4      | Historial, audio y UI | Implementada | [1.3.4.md](./versions/1.3.4.md)   |
 | v0.7.0      | Nube y social (opt-in)          | Post-1.0      | [0.7.0.md](./versions/0.7.0.md)   |
 | v0.8.0      | i18n, a11y y audio              | Post-1.0      | [0.8.0.md](./versions/0.8.0.md)   |
 
@@ -26,10 +30,11 @@ Plan de reconciliación con el diseño original: [`PLAN_RECONCILIACION.md`](./PL
 
 | Entrega | Contenido | Estado |
 | --- | --- | --- |
-| v1.3.0 | GLB, materiales, animaciones y LOD | Implementada (3 especies) |
-| v1.3.1 | Cerebro 20-24-22, recompensas y entrenamiento | Pendiente |
-| v1.3.2 | Fitness, recombinación y mutación | Pendiente |
-| v1.3.3 | 200 animales, optimización y validación | Pendiente |
+| v1.3.0 | GLB, materiales, animaciones y LOD | Implementada (8 especies) |
+| v1.3.1 | Cerebro 20-24-22, recompensas y entrenamiento | Implementada |
+| v1.3.2 | Fitness, recombinación y mutación | Implementada |
+| v1.3.3 | 200 animales, optimización y validación | Implementada |
+| v1.3.4 | Historial completo, audio real y UI pantalla completa | Implementada |
 
 ## Estado de v0.6.2 frente al cierre de reconciliación
 

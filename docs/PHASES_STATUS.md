@@ -1,0 +1,55 @@
+# Estado de las fases (prompts de docs/prompts)
+
+Revisión del código actual frente a los prompts de las 9 fases. Cada fase se
+audita como: Hecha, Parcial o Pendiente.
+
+## Fase 0 — Master
+- Estado: Parcial.
+- Hecho: React, TypeScript, Three.js, Zustand, Web Worker, GLB, persistencia
+  local, sin backend.
+- Pendiente: IndexedDB (se usa localStorage), Rapier3D, WASM.
+
+## Fase 1 — Motor de simulación
+- Estado: Hecha (mayor parte).
+- Hecho: SimulationClock, worker, entidades, eventos, SpatialHashGrid (ver
+  `src/sim/spatial.ts`), tests.
+- Pendiente: fixed timestep con acumulador documentado.
+
+## Fase 2 — Inteligencia individual
+- Estado: Hecha.
+- Hecho: cerebro 20-24-22, utilidad híbrida, TD, buffer circular, recompensas.
+
+## Fase 3 — Especies, genética y reproducción
+- Estado: Hecha.
+- Hecho: 8 especies, genoma, reproducción, herencia, mutación, generaciones.
+
+## Fase 4 — Ecosistema y biomas
+- Estado: Parcial.
+- Hecho: estaciones, clima, catástrofes, 15 locaciones.
+- Pendiente: biomas data-driven (6), recursos dinámicos, cadena alimentaria,
+  capacidad de carga.
+
+## Fase 5 — Clima, estaciones y adaptación
+- Estado: Parcial.
+- Hecho: 4 estaciones, clima, efectos en necesidades.
+- Pendiente: eventos climáticos avanzados, adaptación genética a largo plazo.
+
+## Fase 6 — Mundo 3D, terreno y modelos
+- Estado: Hecha (mayor parte).
+- Hecho: GLB, animaciones, LOD, terreno procedural básico, cámara.
+- Pendiente: streaming de regiones, biomas en terreno.
+
+## Fase 7 — Evolución y selección natural
+- Estado: Parcial.
+- Hecho: generaciones, fitness, recombinación, mutación.
+- Pendiente: especiación, analítica evolutiva, controles experimentales.
+
+## Fase 8 — Rendimiento, estabilidad y laboratorio
+- Estado: Parcial.
+- Hecho: tests 59/59, build OK, lint 0, historial, panel de laboratorio.
+- Pendiente: benchmarks 500/1000, determinismo con semilla, migración de
+  esquemas.
+
+## Nota
+La ejecución completa de las 9 fases supera una sola sesión. Este documento
+registra el estado auditado para continuar por fases.
