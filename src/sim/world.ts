@@ -1435,6 +1435,14 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
     const perceptionIndex = world.animales.length > 20 ? buildPerceptionIndex(world.animales) : undefined;
     for (const animal of world.animales) {
       if (!animal.viva) continue;
+      if (animal.salud.vida <= 0) {
+        animal.viva = false;
+        animal.stage = 'muerto';
+        animal.causaMuerte = animal.salud.infeccion > 30 ? 'infeccion' : animal.salud.heridas > 40 ? 'heridas' : 'hambre';
+        summary.muertes += 1;
+        logEvent(world, 'muerte', `${animal.nombre} murió (${animal.causaMuerte}).`);
+        continue;
+      }
       // LOD: con poblaciones grandes, los animales lejos del foco se
       // actualizan un tercio de las veces y solo con necesidades y acciones.
       if (lod && animal.ubicacion !== foco && absoluteMinute % 3 !== 0) continue;
