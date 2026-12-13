@@ -1073,7 +1073,7 @@ export function WorldPanel() {
         <h3>Diario del mundo</h3>
         <div className="world-admin-row">
           <button type="button" onClick={() => setFiltroEvento(null)}>Todos</button>
-          {(['nacimiento', 'muerte', 'combate', 'pareja', 'clima'] as const).map((t) => (
+          {(['nacimiento', 'muerte', 'social', 'conflicto', 'mundo'] as const).map((t) => (
             <button key={t} type="button" onClick={() => setFiltroEvento(t)}>{t}</button>
           ))}
         </div>
@@ -1081,7 +1081,7 @@ export function WorldPanel() {
           {[...world.eventos]
             .reverse()
             .filter((e) => !filtroEvento || e.tipo === filtroEvento)
-            .slice(0, 15)
+            .slice(0, 50)
             .map((e, i) => (
             <li key={`${e.dia}-${e.minuto}-${i}`} className={`world-event ${e.tipo}`}>
               <span>Día {e.dia} · {formatTime(e.minuto)}</span>

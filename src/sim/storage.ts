@@ -54,7 +54,7 @@ export function deserializeWorld(raw: string): World | null {
         medicina: Math.max(0, Number(parsed.almacen?.medicina) || 10),
       },
       animales: parsed.animales,
-      eventos: Array.isArray(parsed.eventos) ? parsed.eventos.slice(-60) : [],
+      eventos: Array.isArray(parsed.eventos) ? parsed.eventos.slice(-300) : [],
       reglas: {
         agresividad: 50,
         escasez: 30,

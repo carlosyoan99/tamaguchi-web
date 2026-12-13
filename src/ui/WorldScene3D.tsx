@@ -322,6 +322,17 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
   }, [onSelect, onSelectLocation, onFps, onStats, selectedId, followId, soundEnabled, cine, libre]);
 
   useEffect(() => {
+    if (!soundEnabled) return;
+    const id = window.setInterval(() => {
+      const vivos = world.animales.filter((a) => a.viva);
+      if (!vivos.length) return;
+      const pick = vivos[Math.floor(Math.random() * vivos.length)];
+      playSpeciesSound(pick.especie, 0.6);
+    }, 9000);
+    return () => window.clearInterval(id);
+  }, [world, soundEnabled]);
+
+  useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     configureTerrain(world.seed);

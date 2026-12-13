@@ -21,7 +21,16 @@ const FREQUENCIES: Record<string, number> = {
   oso: 180,
 };
 
-export function playSpeciesSound(species: string, intensity = 1): void {
+// Archivos de sonido real (dominio público) cuando existen.
+const SOUND_FILES: Partial<Record<string, string>> = {
+  conejo: '/sounds/conejo.flac',
+  lobo: '/sounds/lobo.ogg',
+  buho: '/sounds/buho.ogg',
+};
+
+const audioCache = new Map<string, HTMLAudioElement>();
+
+function playSynth(species: string, intensity = 1): void {
   const ctx = context();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -53,4 +62,25 @@ export function playSpeciesSound(species: string, intensity = 1): void {
     osc2.start(now + 0.08);
     osc2.stop(now + 0.3);
   }
+}
+
+export function playSpeciesSound(species: string, intensity = 1): void {
+  const url = SOUND_FILES[species];
+  if (url) {
+    let audio = audioCache.get(url);
+    if (!audio) {
+      audio = new Audio(url);
+      audio.preload = 'auto';
+      audioCache.set(url, audio);
+    }
+    try {
+      audio.currentTime = 0;
+      audio.volume = Math.max(0.05, Math.min(1, 0.5 * intensity));
+      void audio.play().catch(() => playSynth(species, intensity));
+      return;
+    } catch {
+      // fallback
+    }
+  }
+  playSynth(species, intensity);
 }

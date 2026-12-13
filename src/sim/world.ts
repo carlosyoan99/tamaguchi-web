@@ -28,7 +28,7 @@ import type {
 
 export const MAX_WORLD_MINUTES_PER_TICK = 1440 * 7;
 export const MAX_MEMORY = 8;
-export const MAX_EVENTS = 60;
+export const MAX_EVENTS = 300;
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const clamp100 = (v: number) => clamp(v, 0, 100);
