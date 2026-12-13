@@ -391,7 +391,7 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     sun.shadow.radius = 3;
     scene.add(sun);
 
-    const groundGeometry = new THREE.PlaneGeometry(56, 44, 84, 66);
+    const groundGeometry = new THREE.PlaneGeometry(56, 44, 42, 33);
     const groundPosition = groundGeometry.attributes.position;
     const groundColors = new Float32Array(groundPosition.count * 3);
     const groundMottle = seededRandom(world.seed ^ 0x51ed);
@@ -860,10 +860,12 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     const flyLook = new THREE.Vector3();
     let wasLibre = false;
     let fpsFrames = 0;
+    let frameCount = 0;
     let fpsStart = performance.now();
     let lastFps = 60;
     const animate = () => {
       frame = requestAnimationFrame(animate);
+      frameCount += 1;
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
       // Streaming de decorado: lo pequeño se oculta con la distancia.
@@ -919,7 +921,10 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
         lodCounts[level] += 1;
         if (!group.visible) continue;
         view.procedural.parts.shadow.scale.setScalar(moving ? 0.82 : 1);
-        updateAnimalView(view, animal, moving, t, dt);
+        // Limita la actualización de animación a un frame de cada dos para
+        // animales no seleccionados, para mejorar el rendimiento.
+        const animateThisFrame = pinned || (frameCount % 2 === 0);
+        updateAnimalView(view, animal, moving, t, animateThisFrame ? dt : 0);
       }
       if (libreRef.current) {
         const speed = (flyKeys.has('ShiftLeft') ? 10 : 4.5) * dt;
