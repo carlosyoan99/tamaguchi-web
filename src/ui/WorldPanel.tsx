@@ -990,7 +990,8 @@ export function WorldPanel() {
           </div>
         </div>
 
-        <aside className={`world-sidebar ${panelOpciones ? 'open' : ''}`}>
+        {panelOpciones && (
+          <aside className="world-sidebar open">
           <LocationPanel
             locationId={selectedLocation}
             world={world}
@@ -1074,6 +1075,7 @@ export function WorldPanel() {
 
           {mensaje && <p className="world-message" role="status">{mensaje}</p>}
         </aside>
+        )}
       </div>
 
       <div className="world-log">

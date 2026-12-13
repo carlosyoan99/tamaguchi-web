@@ -241,7 +241,7 @@ export function createWorld(seed: number, count = 24): World {
   const species = SPECIES_LIST.map((s) => s.id);
   for (let i = 0; i < Math.max(0, Math.floor(count)); i++) {
     const sp = species[i % species.length];
-    const animal = createAnimal(world, { especie: sp }, rng);
+    const animal = createAnimal(world, { especie: sp, ubicacion: LOCATION_LIST[i % LOCATION_LIST.length].id }, rng);
     // Garantiza una población inicial con adultos y ambos sexos.
     if (i < species.length) {
       animal.edadDias = 16 + rng() * 10;
