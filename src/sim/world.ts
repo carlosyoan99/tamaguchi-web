@@ -194,6 +194,11 @@ export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: 
       averageReward: 0,
       learningRate: 0.02,
       fitness: 0,
+      lambda: 0.1,
+      gamma: 0.7,
+      rewardWeights: { necesidades: 1, vida: 1, heridas: 1 },
+      capacidadMemoria: 32,
+      memoria: [],
     },
   };
   if (animal.rol === 'ninguno') animal.rol = assignRole(animal, rng);
@@ -755,9 +760,16 @@ export function scoreActions(world: World, animal: Animal): Candidate[] {
   // Cada animal tiene su propia red neuronal. Sus salidas sesgan la utilidad
   // sin sustituir las necesidades ni las relaciones.
   const brainOutputs = evaluateBrain(animal.cerebro, brainInputsFor(world, animal));
+  const minU = list.reduce((m, c) => Math.min(m, c.score), Infinity);
+  const maxU = list.reduce((m, c) => Math.max(m, c.score), -Infinity);
+  const rangeU = Math.max(1e-6, maxU - minU);
+  const lambda = animal.aprendizaje?.lambda ?? 0.1;
   const biased = list.map((item) => {
     const index = BRAIN_OUTPUTS.indexOf(item.action as (typeof BRAIN_OUTPUTS)[number]);
-    return index >= 0 ? { ...item, score: item.score + (brainOutputs[index] ?? 0) * 10 } : item;
+    const uNorm = (item.score - minU) / rangeU;
+    const q = index >= 0 ? (brainOutputs[index] ?? 0) : 0;
+    // Se normaliza la utilidad antes de combinar; se reescala para conservar magnitudes.
+    return { ...item, score: minU + rangeU * (uNorm + lambda * q) };
   });
 
   return biased.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
@@ -1055,11 +1067,24 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     const dsoc = pending.prevNeeds.social - animal.necesidades.social;
     const dvida = animal.salud.vida - pending.prevVida;
     const dheridas = pending.prevHeridas - animal.salud.heridas;
-    let reward = (dn + ds + dsu + dsec + dsoc) / 500 + dvida / 100 + dheridas / 100;
+    const w = learning.rewardWeights ?? { necesidades: 1, vida: 1, heridas: 1 };
+    let reward =
+      ((dn + ds + dsu + dsec + dsoc) / 500) * w.necesidades + (dvida / 100) * w.vida + (dheridas / 100) * w.heridas;
     if (!Number.isFinite(reward)) reward = 0;
     reward = Math.max(-1, Math.min(1, reward));
+    // Estado siguiente y valor máximo para TD con descuento.
+    const nextInputs = brainInputsFor(world, animal);
+    const nextOutputs = evaluateBrain(animal.cerebro, nextInputs);
+    const maxNext = nextOutputs.reduce((m, v) => Math.max(m, v), 0);
+    const gamma = learning.gamma ?? 0.7;
+    const target = reward + gamma * maxNext;
     if (pending.actionIndex >= 0) {
-      animal.cerebro = trainBrain(animal.cerebro, pending.inputs, pending.actionIndex, reward, learning.learningRate);
+      animal.cerebro = trainBrain(animal.cerebro, pending.inputs, pending.actionIndex, target, learning.learningRate);
+    }
+    // Buffer circular de experiencias.
+    if (learning.memoria) {
+      learning.memoria.push({ entradas: pending.inputs, accion: pending.actionIndex, recompensa: reward, siguiente: nextInputs });
+      if (learning.memoria.length > (learning.capacidadMemoria ?? 32)) learning.memoria.shift();
     }
     learning.totalUpdates += 1;
     learning.totalReward += reward;
@@ -1273,6 +1298,17 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
     averageReward: 0,
     learningRate: 0.02,
     fitness: father ? (mother.aprendizaje?.fitness ?? 0 + (father.aprendizaje?.fitness ?? 0)) / 2 : (mother.aprendizaje?.fitness ?? 0),
+    lambda: father ? ((mother.aprendizaje?.lambda ?? 0.1) + (father.aprendizaje?.lambda ?? 0.1)) / 2 : (mother.aprendizaje?.lambda ?? 0.1),
+    gamma: father ? ((mother.aprendizaje?.gamma ?? 0.7) + (father.aprendizaje?.gamma ?? 0.7)) / 2 : (mother.aprendizaje?.gamma ?? 0.7),
+    rewardWeights: father
+      ? {
+          necesidades: ((mother.aprendizaje?.rewardWeights.necesidades ?? 1) + (father.aprendizaje?.rewardWeights.necesidades ?? 1)) / 2,
+          vida: ((mother.aprendizaje?.rewardWeights.vida ?? 1) + (father.aprendizaje?.rewardWeights.vida ?? 1)) / 2,
+          heridas: ((mother.aprendizaje?.rewardWeights.heridas ?? 1) + (father.aprendizaje?.rewardWeights.heridas ?? 1)) / 2,
+        }
+      : { ...(mother.aprendizaje?.rewardWeights ?? { necesidades: 1, vida: 1, heridas: 1 }) },
+    capacidadMemoria: 32,
+    memoria: [],
   };
   child.salud.vida = 100;
   child.necesidades = { hambre: 10, sed: 10, sueno: 20, seguridad: 10, social: 20, higiene: 0 };

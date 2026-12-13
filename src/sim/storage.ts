@@ -23,6 +23,14 @@ export function serializeWorld(world: World): string {
 
 export function deserializeWorld(raw: string): World | null {
   try {
+    // Copia de seguridad conceptual del guardado original antes de migrar.
+    if (hasLocalStorage()) {
+      try {
+        localStorage.setItem('tamaguchi-world-backup', raw);
+      } catch {
+        /* ignore */
+      }
+    }
     const parsed = JSON.parse(raw) as Partial<World>;
     if (!parsed || (parsed.version !== 1 && parsed.version !== 2) || !Array.isArray(parsed.animales)) return null;
     const world: World = {
@@ -118,7 +126,18 @@ export function deserializeWorld(raw: string): World | null {
           averageReward: 0,
           learningRate: 0.02,
           fitness: 0,
+          lambda: 0.1,
+          gamma: 0.7,
+          rewardWeights: { necesidades: 1, vida: 1, heridas: 1 },
+          capacidadMemoria: 32,
+          memoria: [],
         };
+      } else {
+        animal.aprendizaje.lambda ??= 0.1;
+        animal.aprendizaje.gamma ??= 0.7;
+        animal.aprendizaje.rewardWeights ??= { necesidades: 1, vida: 1, heridas: 1 };
+        animal.aprendizaje.capacidadMemoria ??= 32;
+        animal.aprendizaje.memoria ??= [];
       }
     }
     return world;

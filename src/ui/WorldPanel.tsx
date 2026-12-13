@@ -951,8 +951,8 @@ export function WorldPanel() {
             {vivos.map((animal) => {
               const loc = LOCATIONS[animal.ubicacion];
               const index = (porUbicacion.get(animal.ubicacion) ?? []).findIndex((a) => a.id === animal.id);
-              const angle = index * 2.4 + animal.id.length;
-              const radius = 4 + (index % 3) * 2.2;
+              const angle = index * 2.399963 + animal.id.length * 0.35;
+              const radius = 2.8 + Math.sqrt(index + 1) * 1.15;
               return (
                 <div
                   key={animal.id}

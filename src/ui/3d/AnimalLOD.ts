@@ -4,11 +4,11 @@
  */
 export const ANIMAL_LOD_DISTANCES = {
   /** LOD 0: modelo completo, animación y sombra. */
-  full: 18,
+  full: 24,
   /** LOD 1: menos detalle, sin sombra individual. */
-  mid: 34,
+  mid: 44,
   /** LOD 2: silueta, sin animación. */
-  far: 48,
+  far: 72,
 } as const;
 
 export type AnimalLodLevel = 0 | 1 | 2 | 3;

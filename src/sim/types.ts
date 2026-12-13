@@ -17,6 +17,11 @@ export interface BrainLearningState {
   averageReward: number;
   learningRate: number;
   fitness: number;
+  lambda: number;
+  gamma: number;
+  rewardWeights: { necesidades: number; vida: number; heridas: number };
+  capacidadMemoria: number;
+  memoria: { entradas: number[]; accion: number; recompensa: number; siguiente: number[] }[];
 }
 
 export type SpeciesId =

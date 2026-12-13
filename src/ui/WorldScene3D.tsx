@@ -622,7 +622,7 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
       group.position.set(pos.x, terrainHeight(pos.x, pos.z) + 0.02, pos.z);
       const color = new THREE.Color(loc.color);
       const base = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.18, 1.32, 0.12, 8),
+        new THREE.CylinderGeometry(1.45, 1.65, 0.12, 10),
         new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true }),
       );
       base.position.y = 0.06;
@@ -630,10 +630,17 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
       base.userData.locationId = loc.id;
       group.add(base);
       locationPickables.push(base);
-      if (loc.id === 'rio') {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.7, 2.05, 20),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, side: THREE.DoubleSide }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.08;
+      group.add(ring);
+      if (loc.id === 'rio' || loc.id === 'rio2') {
         const water = new THREE.Mesh(
-          new THREE.CircleGeometry(1.45, 20),
-          new THREE.MeshStandardMaterial({ color: 0x3d8fb0, transparent: true, opacity: 0.62, roughness: 0.2, metalness: 0.1 }),
+          new THREE.CircleGeometry(1.7, 24),
+          new THREE.MeshStandardMaterial({ color: 0x3d8fb0, transparent: true, opacity: 0.58, roughness: 0.2, metalness: 0.1 }),
         );
         water.rotation.x = -Math.PI / 2;
         water.position.y = 0.2;

@@ -125,7 +125,7 @@ function locationVolume(id: LocationId): SnapshotLocation {
       min: [pos.x - 2.2, ground - 0.4, pos.z - 2.2],
       max: [pos.x + 2.2, ground + 2.6, pos.z + 2.2],
     },
-    capacity: 12,
+    capacity: 24,
     occupants: 0,
     resources: location?.recursos ?? { comida: 0, materiales: 0, medicina: 0 },
     water: isWater(id),

@@ -207,10 +207,10 @@ describe('animación y LOD', () => {
 
   test('el LOD baja el detalle con la distancia y mantiene visible el lejano', () => {
     expect(animalLodLevel(5)).toBe(0);
-    expect(animalLodLevel(25)).toBe(1);
-    expect(animalLodLevel(40)).toBe(2);
-    expect(animalLodLevel(80)).toBe(3);
-    expect(animalLodLevel(80, true)).toBe(0);
+    expect(animalLodLevel(30)).toBe(1);
+    expect(animalLodLevel(55)).toBe(2);
+    expect(animalLodLevel(90)).toBe(3);
+    expect(animalLodLevel(90, true)).toBe(0);
     expect(animalLodFlags(1).shadow).toBe(false);
     expect(animalLodFlags(1).animated).toBe(true);
     expect(animalLodFlags(2).animated).toBe(false);
