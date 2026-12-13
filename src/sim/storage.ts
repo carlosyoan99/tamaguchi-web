@@ -53,6 +53,9 @@ export function deserializeWorld(raw: string): World | null {
         materiales: Math.max(0, Number(parsed.almacen?.materiales) || 30),
         medicina: Math.max(0, Number(parsed.almacen?.medicina) || 10),
       },
+      recursosUbicacion: parsed.recursosUbicacion && typeof parsed.recursosUbicacion === 'object'
+        ? parsed.recursosUbicacion as World['recursosUbicacion']
+        : Object.fromEntries(Object.values(LOCATIONS).map((l) => [l.id, { ...l.recursos }])),
       animales: parsed.animales,
       eventos: Array.isArray(parsed.eventos) ? parsed.eventos.slice(-300) : [],
       reglas: {

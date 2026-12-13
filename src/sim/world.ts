@@ -5,6 +5,7 @@ import { perceive, countPerceived, buildPerceptionIndex } from './perception';
 import type { SpatialHashGrid } from './spatial';
 import { animalPosition3D } from './map3d';
 import { DEFAULT_RULES, LOCATIONS, LOCATION_LIST, SPECIES, SPECIES_LIST } from './catalog';
+import { biomeForLocation } from './biomes';
 import type {
   Animal,
   CatastropheType,
@@ -230,6 +231,7 @@ export function createWorld(seed: number, count = 24): World {
     estacion: 'primavera',
     catastrofe: null,
     almacen: { comida: 40, materiales: 30, medicina: 10 },
+    recursosUbicacion: Object.fromEntries(LOCATION_LIST.map((l) => [l.id, { ...l.recursos }])),
     animales: [],
     eventos: [],
     reglas: { ...DEFAULT_RULES },
@@ -440,7 +442,8 @@ function foodAvailable(world: World, animal: Animal): boolean {
   if (animal.inventario.comida > 0) return true;
   const loc = LOCATIONS[animal.ubicacion];
   const scarcity = world.reglas.escasez / 100;
-  const expected = loc.recursos.comida * (1 - scarcity);
+  const res = world.recursosUbicacion?.[animal.ubicacion] ?? loc.recursos;
+  const expected = res.comida * (1 - scarcity);
   return expected > 25 && (animal.especie === 'conejo' || animal.especie === 'ciervo' || animal.especie === 'castor');
 }
 
@@ -864,6 +867,8 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
       const cantidad = 1 + Math.floor(s.recoleccion / 35) + (rng() < 0.25 ? 1 : 0);
       animal.inventario.comida += cantidad;
       animal.inventario.materiales += 1;
+      const r = world.recursosUbicacion?.[animal.ubicacion];
+      if (r) r.comida = Math.max(0, r.comida - cantidad);
       animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 5);
       animal.salud.fatiga = clamp100(animal.salud.fatiga + 6);
       s.recoleccion = clamp100(s.recoleccion + 0.4);
@@ -1356,6 +1361,17 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
 
 function advanceDay(world: World, rng: Rng): void {
   world.estacion = seasonFor(world.dia);
+  // Regeneración de recursos por bioma (Fase 4).
+  for (const loc of LOCATION_LIST) {
+    const biome = biomeForLocation(loc.id);
+    const regen = biome.regeneracion;
+    const r = world.recursosUbicacion[loc.id];
+    if (r) {
+      r.comida = Math.min(100, r.comida + regen * 5);
+      r.materiales = Math.min(100, r.materiales + regen * 3);
+      r.medicina = Math.min(20, r.medicina + regen * 1);
+    }
+  }
   if (world.catastrofe) {
     world.catastrofe.diasRestantes -= 1;
     if (world.catastrofe.diasRestantes <= 0) {

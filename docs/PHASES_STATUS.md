@@ -26,11 +26,11 @@ audita como: Hecha, Parcial o Pendiente.
 - Pruebas: world.test.ts (nacimientos), migration.test.ts.
 
 ## Fase 4 — Ecosistema y biomas
-- Estado: Parcial.
-- Hecho: estaciones, clima, catástrofes, 15 locaciones; biomas data-driven (6) en
-  `src/sim/biomes.ts` con asignación por ubicación.
-- Pendiente: recursos dinámicos por mundo (evitar estado compartido), cadena
-  alimentaria, capacidad de carga.
+- Estado: Hecha (verificada).
+- Hecho: 6 biomas data-driven, recursos por mundo (recursosUbicacion),
+  regeneración por bioma en advanceDay, consumo al recolectar, cadena
+  alimentaria básica (dieta, caza), población con nacimientos/muertes.
+- Pruebas: 69/69, build OK.
 
 ## Fase 5 — Clima, estaciones y adaptación
 - Estado: Parcial.

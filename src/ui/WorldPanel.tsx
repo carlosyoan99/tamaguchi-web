@@ -180,9 +180,9 @@ function LocationPanel({
         ))}
       </div>
       <div className="world-resource-grid">
-        <Bar label="Comida" value={loc.recursos.comida} />
-        <Bar label="Materiales" value={loc.recursos.materiales} />
-        <Bar label="Medicina" value={loc.recursos.medicina} />
+        <Bar label="Comida" value={(world.recursosUbicacion?.[loc.id]?.comida) ?? loc.recursos.comida} />
+        <Bar label="Materiales" value={(world.recursosUbicacion?.[loc.id]?.materiales) ?? loc.recursos.materiales} />
+        <Bar label="Medicina" value={(world.recursosUbicacion?.[loc.id]?.medicina) ?? loc.recursos.medicina} />
       </div>
       <h4>Animales en la locación</h4>
       {animals.length ? (

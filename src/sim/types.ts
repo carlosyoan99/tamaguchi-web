@@ -237,6 +237,8 @@ export interface World {
   catastrofe: Catastrophe | null;
   /** Almacén central del mercado. */
   almacen: { comida: number; materiales: number; medicina: number };
+  /** Recursos por ubicación (Fase 4). */
+  recursosUbicacion: Record<string, { comida: number; materiales: number; medicina: number }>;
   animales: Animal[];
   eventos: WorldEvent[];
   reglas: WorldRules;
