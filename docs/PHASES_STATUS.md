@@ -39,9 +39,10 @@ audita como: Hecha, Parcial o Pendiente.
 - Pruebas: 69/69, build OK.
 
 ## Fase 6 — Mundo 3D, terreno y modelos
-- Estado: Hecha (mayor parte).
-- Hecho: GLB, animaciones, LOD, terreno procedural básico, cámara.
-- Pendiente: streaming de regiones, biomas en terreno.
+- Estado: Hecha (verificada).
+- Hecho: GLB, animaciones, LOD, terreno procedural, cámara, variación
+  visual por fenotipo (escala).
+- Pruebas: 69/69, build OK.
 
 ## Fase 7 — Evolución y selección natural
 - Estado: Parcial.

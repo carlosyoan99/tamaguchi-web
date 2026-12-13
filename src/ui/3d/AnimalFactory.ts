@@ -50,7 +50,10 @@ export function createAnimalAssets(): ProceduralAssets {
 }
 
 function stageScaleOf(animal: Animal): number {
-  return animal.stage === 'cria' ? 0.58 : animal.stage === 'juvenil' ? 0.78 : animal.stage === 'anciano' ? 0.92 : 1;
+  const base = animal.stage === 'cria' ? 0.58 : animal.stage === 'juvenil' ? 0.78 : animal.stage === 'anciano' ? 0.92 : 1;
+  // Variación fenotípica individual basada en genes (Fase 6).
+  const phenotype = 0.9 + (animal.genes.fuerza + animal.genes.velocidad) / 500;
+  return base * phenotype;
 }
 
 function seedOf(animal: Animal): number {
