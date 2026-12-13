@@ -524,7 +524,8 @@ export function WorldPanel() {
   const [cine, setCine] = useState(false);
   const [libre, setLibre] = useState(false);
   const mapWrapRef = useRef<HTMLDivElement>(null);
-  const [inmersivo, setInmersivo] = useState(false);
+  const [inmersivo, setInmersivo] = useState(true);
+  const [panelOpciones, setPanelOpciones] = useState(false);
   const cameraMode = seguirCamara ? 'seguir' : libre ? 'libre' : cine ? 'cine' : 'orbita';
   const setCameraMode = (mode: 'orbita' | 'seguir' | 'libre' | 'cine') => {
     setSeguirCamara(mode === 'seguir');
@@ -740,6 +741,9 @@ export function WorldPanel() {
         <button type="button" className={mostrarGrafo ? 'active' : ''} onClick={() => setMostrarGrafo((v) => !v)}>
           Grafo
         </button>
+        <button type="button" className={panelOpciones ? 'active' : ''} onClick={() => setPanelOpciones((v) => !v)}>
+          Opciones
+        </button>
         <button type="button" className={altoContraste ? 'active' : ''} onClick={() => setAltoContraste((v) => !v)}>
           Alto contraste
         </button>
@@ -852,6 +856,9 @@ export function WorldPanel() {
               ))}
               <button type="button" onClick={() => setVista(vista === '3d' ? '2d' : '3d')}>
                 {vista === '3d' ? 'Vista 2D' : 'Vista 3D'}
+              </button>
+              <button type="button" className={panelOpciones ? 'active' : ''} onClick={() => setPanelOpciones((v) => !v)}>
+                Opciones
               </button>
               {vista === '3d' && (
                 <button
@@ -983,7 +990,7 @@ export function WorldPanel() {
           </div>
         </div>
 
-        <aside className="world-sidebar">
+        <aside className={`world-sidebar ${panelOpciones ? 'open' : ''}`}>
           <LocationPanel
             locationId={selectedLocation}
             world={world}
