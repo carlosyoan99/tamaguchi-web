@@ -26,6 +26,9 @@ const SOUND_FILES: Partial<Record<string, string>> = {
   conejo: '/sounds/conejo.flac',
   lobo: '/sounds/lobo.ogg',
   buho: '/sounds/buho.ogg',
+  zorro: '/sounds/zorro.ogg',
+  ciervo: '/sounds/ciervo.ogg',
+  oso: '/sounds/oso.mp3',
 };
 
 const audioCache = new Map<string, HTMLAudioElement>();
