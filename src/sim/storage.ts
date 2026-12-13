@@ -63,6 +63,7 @@ export function deserializeWorld(raw: string): World | null {
         escasez: 30,
         natalidad: 50,
         clima: 'templado',
+        evolucion: true,
         ...(parsed.reglas ?? {}),
       },
       pausado: parsed.pausado === true,

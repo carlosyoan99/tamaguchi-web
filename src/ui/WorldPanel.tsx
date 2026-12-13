@@ -1051,6 +1051,14 @@ export function WorldPanel() {
                 <option value="niebla">Niebla</option>
               </select>
             </label>
+            <label className="world-rule">
+              <input
+                type="checkbox"
+                checked={world.reglas.evolucion}
+                onChange={(e) => setRules({ evolucion: e.target.checked })}
+              />
+              <span>Evolución</span>
+            </label>
           </div>
 
           {mensaje && <p className="world-message" role="status">{mensaje}</p>}

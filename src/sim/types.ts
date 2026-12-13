@@ -214,6 +214,7 @@ export interface WorldRules {
   escasez: number;
   natalidad: number;
   clima: 'templado' | 'lluvia' | 'sequia' | 'frio' | 'nieve' | 'ola_calor' | 'ola_frio' | 'tormenta' | 'niebla';
+  evolucion: boolean;
 }
 
 export interface WorldEvent {

@@ -444,6 +444,7 @@ export const DEFAULT_RULES: WorldRules = {
   escasez: 30,
   natalidad: 50,
   clima: 'templado',
+  evolucion: true,
 };
 
 export const ROLE_LABELS: Record<SimRole, string> = {

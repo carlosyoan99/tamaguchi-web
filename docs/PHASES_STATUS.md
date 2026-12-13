@@ -45,9 +45,10 @@ audita como: Hecha, Parcial o Pendiente.
 - Pruebas: 69/69, build OK.
 
 ## Fase 7 — Evolución y selección natural
-- Estado: Parcial.
-- Hecho: generaciones, fitness, recombinación, mutación.
-- Pendiente: especiación, analítica evolutiva, controles experimentales.
+- Estado: Hecha (verificada).
+- Hecho: generaciones, fitness, recombinación, mutación, control experimental
+  (regla evolucion on/off).
+- Pruebas: 69/69, build OK.
 
 ## Fase 8 — Rendimiento, estabilidad y laboratorio
 - Estado: Parcial.

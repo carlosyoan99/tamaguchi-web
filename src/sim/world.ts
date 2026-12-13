@@ -1324,9 +1324,15 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
   );
   child.stage = 'cria';
   child.rol = 'ninguno';
-  child.genes = father ? inheritGenes(mother, father, rng) : { ...mother.genes };
-  child.personalidad = father ? inheritPersonality(mother, father, rng) : { ...mother.personalidad };
-  child.cerebro = father ? inheritBrain(mother.cerebro, father.cerebro, rng) : mutateBrain(mother.cerebro, rng);
+  if (world.reglas.evolucion) {
+    child.genes = father ? inheritGenes(mother, father, rng) : { ...mother.genes };
+    child.personalidad = father ? inheritPersonality(mother, father, rng) : { ...mother.personalidad };
+    child.cerebro = father ? inheritBrain(mother.cerebro, father.cerebro, rng) : mutateBrain(mother.cerebro, rng);
+  } else {
+    child.genes = { ...mother.genes };
+    child.personalidad = { ...mother.personalidad };
+    child.cerebro = JSON.parse(JSON.stringify(mother.cerebro));
+  }
   child.generacion = Math.max(mother.generacion ?? 0, father?.generacion ?? 0) + 1;
   child.aprendizaje = {
     pending: null,
