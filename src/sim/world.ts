@@ -232,6 +232,7 @@ export function createWorld(seed: number, count = 24): World {
     catastrofe: null,
     almacen: { comida: 40, materiales: 30, medicina: 10 },
     recursosUbicacion: Object.fromEntries(LOCATION_LIST.map((l) => [l.id, { ...l.recursos }])),
+    evolucionStats: [],
     animales: [],
     eventos: [],
     reglas: { ...DEFAULT_RULES },
@@ -1445,6 +1446,35 @@ function advanceDay(world: World, rng: Rng): void {
     if (mother.viva && canBirth) birth(world, mother, rng);
   }
   world.refugio = clamp100(world.refugio - 0.5);
+  // Analítica evolutiva + especiación (Fase 7).
+  const vivos = world.animales.filter((a) => a.viva);
+  if (vivos.length > 0 && world.dia % 5 === 0) {
+    const avg = (key: keyof Genes) => vivos.reduce((s, a) => s + a.genes[key], 0) / vivos.length;
+    const gen = Math.max(...vivos.map((a) => a.generacion ?? 0));
+    const genesPromedio: Genes = {
+      velocidad: avg('velocidad'),
+      fuerza: avg('fuerza'),
+      resistencia: avg('resistencia'),
+      fertilidad: avg('fertilidad'),
+      longevidad: avg('longevidad'),
+      salud: avg('salud'),
+      temperamento: avg('temperamento'),
+    };
+    world.evolucionStats = world.evolucionStats ?? [];
+    world.evolucionStats.push({ generacion: gen, genesPromedio });
+    if (world.evolucionStats.length > 50) world.evolucionStats.shift();
+    // Especiación: si algún grupo por ubicación diverge mucho, registrar.
+    const globalFuerza = genesPromedio.fuerza;
+    for (const loc of LOCATION_LIST) {
+      const grupo = vivos.filter((a) => a.ubicacion === loc.id);
+      if (grupo.length < 5) continue;
+      const avgFuerza = grupo.reduce((s, a) => s + a.genes.fuerza, 0) / grupo.length;
+      if (Math.abs(avgFuerza - globalFuerza) > 25) {
+        logEvent(world, 'mundo', `Especiación incipiente en ${loc.id}: fuerza media ${avgFuerza.toFixed(1)}.`);
+        break;
+      }
+    }
+  }
 }
 
 export function tickWorld(world: World, minutes: number, foco?: LocationId): TickSummary {

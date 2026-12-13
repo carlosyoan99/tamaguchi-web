@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { SimulationClock } from './clock';
 import { randomSeed } from './rng';
 import { createWorld, isRelated, tickWorld } from './world';
 import {
@@ -36,6 +37,8 @@ let workerUnavailable = false;
 let workerBusy = false;
 let requestSeq = 0;
 let pendingRequest: { requestId: number; revision: number } | null = null;
+let simClock: SimulationClock | null = null;
+let simClockSpeed = 0;
 
 function ensureWorker(): Worker | null {
   if (workerUnavailable) return null;
@@ -144,13 +147,17 @@ export const useWorld = create<WorldStore>()((set, get) => ({
     const speed = Math.max(1, world.velocidad);
     const msPerMinute = 1000 / speed;
     const elapsed = Math.max(0, now - state.lastRealTs) + state.remainderMs;
-    const minutes = Math.floor(elapsed / msPerMinute);
-    if (minutes < 1) {
-      set({ lastRealTs: now, remainderMs: elapsed });
+    if (simClockSpeed !== speed || !simClock) {
+      simClock = new SimulationClock({ fixedDtMs: msPerMinute, maxCatchUpSteps: 1440 });
+      simClockSpeed = speed;
+    }
+    const steps = simClock.consume(elapsed);
+    if (steps < 1) {
+      set({ lastRealTs: now, remainderMs: simClock.accumulator });
       return;
     }
     // Evita simular horas de golpe si la pestaña estuvo bloqueada.
-    const toSim = Math.min(1440, minutes);
+    const toSim = Math.min(1440, steps);
     const selected = world.animales.find((a) => a.id === state.selectedId);
     const worker = ensureWorker();
     if (worker) {
@@ -174,7 +181,7 @@ export const useWorld = create<WorldStore>()((set, get) => ({
     set({
       world: nextWorld,
       lastRealTs: now,
-      remainderMs: elapsed - toSim * msPerMinute,
+              remainderMs: simClock?.accumulator ?? 0,
       selectedId: selectedStillExists(nextWorld, state.selectedId),
       worldRevision: state.worldRevision + 1,
     });
@@ -361,6 +368,8 @@ export const useWorld = create<WorldStore>()((set, get) => ({
 
   resetWorld: () => {
     clearWorld();
+    simClock = null;
+    simClockSpeed = 0;
     const world = createWorld(randomSeed(), 24);
     set({
       world,

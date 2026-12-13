@@ -132,9 +132,10 @@ const LOCATION_GROUND = Object.values(LOCATIONS).map((loc) => ({
   x: (loc.x - 50) / MAP_SCALE,
   z: (loc.y - 50) / MAP_SCALE,
 }));
+import { biomeForLocation } from '../sim/biomes';
 const LOCATION_COLORS = Object.values(LOCATIONS).map((loc) => ({
   vector: LOCATION_VECTOR[loc.id],
-  color: new THREE.Color(loc.color),
+  color: new THREE.Color(biomeForLocation(loc.id).id === 'montana' ? '#6a6070' : loc.color),
 }));
 const BASE_GROUND_COLOR = new THREE.Color(0x35553c);
 

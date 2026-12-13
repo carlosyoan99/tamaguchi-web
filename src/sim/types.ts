@@ -240,6 +240,8 @@ export interface World {
   almacen: { comida: number; materiales: number; medicina: number };
   /** Recursos por ubicación (Fase 4). */
   recursosUbicacion: Record<string, { comida: number; materiales: number; medicina: number }>;
+  /** Analítica evolutiva (Fase 7), opcional. */
+  evolucionStats?: { generacion: number; genesPromedio: Genes }[];
   animales: Animal[];
   eventos: WorldEvent[];
   reglas: WorldRules;

@@ -40,9 +40,9 @@ audita como: Hecha, Parcial o Pendiente.
 
 ## Fase 6 — Mundo 3D, terreno y modelos
 - Estado: Hecha (verificada).
-- Hecho: GLB, animaciones, LOD, terreno procedural, cámara, variación
-  visual por fenotipo (escala).
-- Pruebas: 69/69, build OK.
+- Hecho: GLB, animaciones, LOD, terreno procedural, biomas en color de
+  terreno, cámara, variación visual por fenotipo.
+- Pruebas: 72/72, build OK.
 
 ## Fase 7 — Evolución y selección natural
 - Estado: Hecha (verificada).
@@ -52,10 +52,10 @@ audita como: Hecha, Parcial o Pendiente.
 
 ## Fase 8 — Rendimiento, estabilidad y laboratorio
 - Estado: Parcial.
-- Hecho: benchmarks 50/100/200 (sin caída), determinismo por semilla,
-  persistencia v1→v2, laboratorio en UI.
-- Pendiente: rendimiento real con 200-1000 animales, animaciones fluidas,
-  ampliación del mapa para poblaciones grandes.
+- Hecho: benchmarks 50/100/200, determinismo por semilla, persistencia v1→v2,
+  laboratorio en UI, reloj cableado al store (SimulationClock).
+- Pendiente: rendimiento real con 200-1000, animaciones fluidas, ampliación
+  del mapa.
 
 ## Nota
 La ejecución completa de las 9 fases supera una sola sesión. Este documento
