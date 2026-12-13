@@ -187,6 +187,7 @@ export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: 
     plan: null,
     reputacionLocal: {},
     cerebro: createBrain(rng),
+    generacion: 0,
     aprendizaje: {
       pending: null,
       totalUpdates: 0,
@@ -194,6 +195,7 @@ export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: 
       averageReward: 0,
       learningRate: 0.02,
       fitness: 0,
+      fitnessComponentes: { supervivencia: 0, alimentacion: 0, salud: 0, reproduccion: 0, social: 0 },
       lambda: 0.1,
       gamma: 0.7,
       rewardWeights: { necesidades: 1, vida: 1, heridas: 1 },
@@ -1291,6 +1293,7 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
   child.genes = father ? inheritGenes(mother, father, rng) : { ...mother.genes };
   child.personalidad = father ? inheritPersonality(mother, father, rng) : { ...mother.personalidad };
   child.cerebro = father ? inheritBrain(mother.cerebro, father.cerebro, rng) : mutateBrain(mother.cerebro, rng);
+  child.generacion = Math.max(mother.generacion ?? 0, father?.generacion ?? 0) + 1;
   child.aprendizaje = {
     pending: null,
     totalUpdates: 0,
@@ -1298,6 +1301,7 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
     averageReward: 0,
     learningRate: 0.02,
     fitness: father ? (mother.aprendizaje?.fitness ?? 0 + (father.aprendizaje?.fitness ?? 0)) / 2 : (mother.aprendizaje?.fitness ?? 0),
+    fitnessComponentes: { supervivencia: 0, alimentacion: 0, salud: 0, reproduccion: 0, social: 0 },
     lambda: father ? ((mother.aprendizaje?.lambda ?? 0.1) + (father.aprendizaje?.lambda ?? 0.1)) / 2 : (mother.aprendizaje?.lambda ?? 0.1),
     gamma: father ? ((mother.aprendizaje?.gamma ?? 0.7) + (father.aprendizaje?.gamma ?? 0.7)) / 2 : (mother.aprendizaje?.gamma ?? 0.7),
     rewardWeights: father
@@ -1322,7 +1326,10 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
   }
   mother.hijosIds.push(child.id);
   mother.salud.embarazoDias = 0;
-  if (mother.aprendizaje) mother.aprendizaje.fitness = clamp01(mother.aprendizaje.fitness + 0.05);
+  if (mother.aprendizaje) {
+    mother.aprendizaje.fitness = clamp01(mother.aprendizaje.fitness + 0.05);
+    if (mother.aprendizaje.fitnessComponentes) mother.aprendizaje.fitnessComponentes.reproduccion = clamp01(mother.aprendizaje.fitnessComponentes.reproduccion + 0.1);
+  }
   world.animales.push(child);
   logEvent(world, 'nacimiento', `Nació ${child.nombre}, cría de ${mother.nombre}${father ? ` y ${father.nombre}` : ''}.`);
   return child;
@@ -1356,8 +1363,19 @@ function advanceDay(world: World, rng: Rng): void {
       animal.rol = assignRole(animal, rng);
     }
     if (animal.aprendizaje) {
-      const daily = (animal.salud.vida / 100 + (animal.necesidades.hambre < 60 ? 0.5 : 0) + (animal.necesidades.sed < 60 ? 0.5 : 0)) / 2;
-      animal.aprendizaje.fitness = clamp01(animal.aprendizaje.fitness * 0.95 + daily * 0.05);
+      const comp = animal.aprendizaje.fitnessComponentes ?? { supervivencia: 0, alimentacion: 0, salud: 0, reproduccion: 0, social: 0 };
+      const supervivencia = animal.viva ? 1 : 0;
+      const alimentacion = clamp01(1 - animal.necesidades.hambre / 100);
+      const salud = clamp01(animal.salud.vida / 100 - animal.salud.heridas / 200);
+      const social = clamp01(1 - animal.necesidades.social / 100);
+      // Media temporal normalizada de componentes separados.
+      comp.supervivencia = comp.supervivencia * 0.95 + supervivencia * 0.05;
+      comp.alimentacion = comp.alimentacion * 0.95 + alimentacion * 0.05;
+      comp.salud = comp.salud * 0.95 + salud * 0.05;
+      comp.social = comp.social * 0.95 + social * 0.05;
+      animal.aprendizaje.fitnessComponentes = comp;
+      const fitness = (comp.supervivencia + comp.alimentacion + comp.salud + comp.reproduccion + comp.social) / 5;
+      animal.aprendizaje.fitness = clamp01(fitness);
     }
     const esperanza = SPECIES[animal.especie].esperanzaDias;
     if (animal.edadDias > esperanza * 0.8) {

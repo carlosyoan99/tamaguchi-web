@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld, type World } from '../../src/sim/world';
 import { deserializeWorld, serializeWorld } from '../../src/sim/storage';
-import { BRAIN_INPUTS, BRAIN_HIDDEN, BRAIN_OUTPUTS, isBrainV1, migrateBrainV1ToV2, isValidBrain } from '../../src/sim/neural';
+import { BRAIN_INPUTS, BRAIN_HIDDEN, BRAIN_OUTPUTS, migrateBrainV1ToV2, isValidBrain } from '../../src/sim/neural';
 import { mulberry32 } from '../../src/sim/rng';
 
 describe('migración v1 -> v2', () => {

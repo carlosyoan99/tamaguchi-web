@@ -17,6 +17,7 @@ export interface BrainLearningState {
   averageReward: number;
   learningRate: number;
   fitness: number;
+  fitnessComponentes?: { supervivencia: number; alimentacion: number; salud: number; reproduccion: number; social: number };
   lambda: number;
   gamma: number;
   rewardWeights: { necesidades: number; vida: number; heridas: number };
@@ -205,6 +206,7 @@ export interface Animal {
   ultimaDecision: DecisionRecord | null;
   cerebro: Brain;
   aprendizaje?: BrainLearningState;
+  generacion?: number;
 }
 
 export interface WorldRules {

@@ -87,6 +87,7 @@ export function deserializeWorld(raw: string): World | null {
         embarazoDias: Math.max(0, Math.floor(Number(animal.salud?.embarazoDias) || 0)),
       };
       animal.relaciones = animal.relaciones ?? {};
+      if (typeof animal.generacion !== 'number') animal.generacion = 0;
       animal.memoria = Array.isArray(animal.memoria) ? animal.memoria : [];
       animal.hijosIds = Array.isArray(animal.hijosIds) ? animal.hijosIds : [];
       animal.padresIds = Array.isArray(animal.padresIds) ? animal.padresIds : [];
@@ -126,6 +127,7 @@ export function deserializeWorld(raw: string): World | null {
           averageReward: 0,
           learningRate: 0.02,
           fitness: 0,
+          fitnessComponentes: { supervivencia: 0, alimentacion: 0, salud: 0, reproduccion: 0, social: 0 },
           lambda: 0.1,
           gamma: 0.7,
           rewardWeights: { necesidades: 1, vida: 1, heridas: 1 },

@@ -89,7 +89,11 @@ export function forwardPass(brain: Brain, inputs: number[]): ForwardPass {
 }
 
 export function mutateBrain(brain: Brain, rng: Rng, rate = 0.12): Brain {
-  const mutate = (value: number) => (rng() < rate ? clampWeight(value + (rng() * 2 - 1) * 0.35) : value);
+  // Control de mutación: tasa acotada y magnitud limitada para evitar inestabilidad.
+  const safeRate = Math.max(0.05, Math.min(0.25, rate));
+  const maxDelta = 0.5;
+  const mutate = (value: number) =>
+    rng() < safeRate ? clampWeight(value + (rng() * 2 - 1) * Math.min(maxDelta, 0.35)) : value;
   return {
     w1: brain.w1.map((row) => row.map(mutate)),
     b1: brain.b1.map(mutate),
@@ -99,28 +103,34 @@ export function mutateBrain(brain: Brain, rng: Rng, rate = 0.12): Brain {
 }
 
 export function inheritBrain(a: Brain, b: Brain, rng: Rng): Brain {
-  // Recombinación por bloques de pesos: cada bloque proviene de un progenitor.
+  // Recombinación por bloques: se intercambian bloques contiguos de filas
+  // entre progenitores, no peso a peso, para preservar estructura útil.
+  const crossPoint = (size: number) => Math.floor(rng() * (size + 1));
+  const recombineRows = (rowsA: number[][], rowsB: number[][], mutate: (v: number) => number) => {
+    const n = rowsA.length;
+    const cp = crossPoint(n);
+    const out: number[][] = [];
+    for (let i = 0; i < n; i++) {
+      const sourceRow = i < cp ? rowsA[i] : (rowsB[i] ?? rowsA[i]);
+      out.push(sourceRow.map((v) => mutate(clampWeight(v + (rng() * 2 - 1) * 0.03))));
+    }
+    return out;
+  };
+  const recombineVec = (vecA: number[], vecB: number[], mutate: (v: number) => number) => {
+    const n = vecA.length;
+    const cp = crossPoint(n);
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const source = i < cp ? vecA[i] : (vecB[i] ?? vecA[i]);
+      out.push(mutate(clampWeight(source + (rng() * 2 - 1) * 0.03)));
+    }
+    return out;
+  };
   const child: Brain = {
-    w1: a.w1.map((row, i) =>
-      row.map((value, j) => {
-        const source = rng() < 0.5 ? value : (b.w1[i]?.[j] ?? value);
-        return clampWeight(source + (rng() * 2 - 1) * 0.06);
-      }),
-    ),
-    b1: a.b1.map((value, i) => {
-      const source = rng() < 0.5 ? value : (b.b1[i] ?? value);
-      return clampWeight(source + (rng() * 2 - 1) * 0.06);
-    }),
-    w2: a.w2.map((row, i) =>
-      row.map((value, j) => {
-        const source = rng() < 0.5 ? value : (b.w2[i]?.[j] ?? value);
-        return clampWeight(source + (rng() * 2 - 1) * 0.06);
-      }),
-    ),
-    b2: a.b2.map((value, i) => {
-      const source = rng() < 0.5 ? value : (b.b2[i] ?? value);
-      return clampWeight(source + (rng() * 2 - 1) * 0.06);
-    }),
+    w1: recombineRows(a.w1, b.w1, (v) => v),
+    b1: recombineVec(a.b1, b.b1, (v) => v),
+    w2: recombineRows(a.w2, b.w2, (v) => v),
+    b2: recombineVec(a.b2, b.b2, (v) => v),
   };
   return child;
 }
