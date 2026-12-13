@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { LOCATIONS, SPECIES } from '../sim/catalog';
+import { LOCATIONS, SPECIES, SPECIES_LIST } from '../sim/catalog';
 import { playSpeciesSound } from './worldSound';
-import type { Animal, LocationId, World } from '../sim/types';
+import type { Animal, LocationId, SpeciesId, World } from '../sim/types';
 import { MAP_SCALE, configureTerrain, seededRandom, terrainHeight as baseTerrainHeight } from '../sim/map3d';
 import { animalLodLevel } from './3d/AnimalLOD';
 import {
@@ -675,6 +675,18 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
 
     const animalsGroup = new THREE.Group();
     scene.add(animalsGroup);
+    // Instancing para animales lejanos: un mesh por especie.
+    const farGeometry = new THREE.SphereGeometry(0.22, 6, 6);
+    const instancedBySpecies = new Map<SpeciesId, THREE.InstancedMesh>();
+    for (const sp of SPECIES_LIST) {
+      const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(sp.color), roughness: 0.9 });
+      const mesh = new THREE.InstancedMesh(farGeometry, mat, 2000);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.count = 0;
+      mesh.frustumCulled = true;
+      scene.add(mesh);
+      instancedBySpecies.set(sp.id, mesh);
+    }
     const views = new Map<string, AnimalView>();
     const targets = new Map<string, THREE.Vector3>();
     const speeds = new Map<string, number>();
@@ -876,6 +888,8 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
         }
       }
       const lodCounts: [number, number, number, number] = [0, 0, 0, 0];
+      const instanceCounters = new Map<SpeciesId, number>();
+      for (const sp of SPECIES_LIST) instanceCounters.set(sp.id, 0);
       for (const [id, view] of views) {
         const death = dying.get(id);
         if (death) {
@@ -919,12 +933,34 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
         const level = animalLodLevel(distance, pinned);
         applyAnimalLod(view, level, false, animalShadows);
         lodCounts[level] += 1;
+        // Instancing para animales lejanos: oculta el GLB y usa un mesh instanciado.
+        if (level === 2) {
+          group.visible = false;
+          const mesh = instancedBySpecies.get(animal.especie);
+          const idx = instanceCounters.get(animal.especie) ?? 0;
+          if (mesh) {
+            const m = new THREE.Matrix4();
+            m.compose(group.position, group.quaternion, new THREE.Vector3(1, 1, 1));
+            mesh.setMatrixAt(idx, m);
+            instanceCounters.set(animal.especie, idx + 1);
+          }
+          continue;
+        }
+        group.visible = true;
         if (!group.visible) continue;
         view.procedural.parts.shadow.scale.setScalar(moving ? 0.82 : 1);
         // Limita la actualización de animación a un frame de cada dos para
         // animales no seleccionados, para mejorar el rendimiento.
         const animateThisFrame = pinned || (frameCount % 2 === 0);
         updateAnimalView(view, animal, moving, t, animateThisFrame ? dt : 0);
+      }
+      // Actualiza los meshes instanciados de animales lejanos.
+      for (const sp of SPECIES_LIST) {
+        const mesh = instancedBySpecies.get(sp.id);
+        if (!mesh) continue;
+        const c = instanceCounters.get(sp.id) ?? 0;
+        mesh.count = c;
+        if (c > 0) mesh.instanceMatrix.needsUpdate = true;
       }
       if (libreRef.current) {
         const speed = (flyKeys.has('ShiftLeft') ? 10 : 4.5) * dt;
