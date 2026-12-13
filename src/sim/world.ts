@@ -192,6 +192,7 @@ export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: 
     reputacionLocal: {},
     cerebro: createBrain(rng),
     generacion: 0,
+    linaje: `${species}-${Math.floor(rng() * 1000)}`,
     aprendizaje: {
       pending: null,
       totalUpdates: 0,
@@ -1214,6 +1215,8 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
     child.cerebro = JSON.parse(JSON.stringify(mother.cerebro));
   }
   child.generacion = Math.max(mother.generacion ?? 0, father?.generacion ?? 0) + 1;
+  const baseLinaje = mother.linaje ?? father?.linaje ?? `${mother.especie}-0`;
+  child.linaje = rng() < 0.1 ? `${mother.especie}-${Math.floor(rng() * 10000)}` : baseLinaje;
   child.aprendizaje = {
     pending: null,
     totalUpdates: 0,

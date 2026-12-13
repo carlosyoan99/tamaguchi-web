@@ -8,11 +8,12 @@ export function applyNeeds(world: World, animal: Animal): void {
   const scarcity = 1 + world.reglas.escasez / 160;
   const season = world.estacion;
   const cat = world.catastrofe?.tipo;
+  const clima = world.climaRegional?.[animal.ubicacion] ?? world.reglas.clima;
   const night = world.minuto >= 20 * 60 || world.minuto < 6 * 60;
-  const hungerMult = (season === 'invierno' ? 1.2 : 1) * (cat === 'sequia' ? 1.15 : 1) * (world.reglas.clima === 'sequia' ? 1.1 : 1);
-  const thirstMult = (season === 'verano' || world.reglas.clima === 'ola_calor' ? 1.25 : 1) * (cat === 'sequia' ? 1.55 : 1) * (world.reglas.clima === 'lluvia' ? 0.75 : 1) * (world.reglas.clima === 'sequia' ? 1.2 : 1) * (world.reglas.clima === 'ola_calor' ? 1.2 : 1);
-  const cold = season === 'invierno' || world.reglas.clima === 'frio' || world.reglas.clima === 'nieve' || world.reglas.clima === 'ola_frio';
-  const hot = season === 'verano' || world.reglas.clima === 'ola_calor' || world.reglas.clima === 'sequia';
+  const hungerMult = (season === 'invierno' ? 1.2 : 1) * (cat === 'sequia' ? 1.15 : 1) * (clima === 'sequia' ? 1.1 : 1);
+  const thirstMult = (season === 'verano' || clima === 'ola_calor' ? 1.25 : 1) * (cat === 'sequia' ? 1.55 : 1) * (clima === 'lluvia' ? 0.75 : 1) * (clima === 'sequia' ? 1.2 : 1) * (clima === 'ola_calor' ? 1.2 : 1);
+  const cold = season === 'invierno' || clima === 'frio' || clima === 'nieve' || clima === 'ola_frio';
+  const hot = season === 'verano' || clima === 'ola_calor' || clima === 'sequia';
   animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 0.05 * ritmo.hambre * scarcity * hungerMult);
   animal.necesidades.sed = clamp100(animal.necesidades.sed + 0.065 * ritmo.sed * scarcity * thirstMult);
   animal.necesidades.sueno = clamp100(animal.necesidades.sueno + (night ? 0.09 : 0.035) * ritmo.sueno);
@@ -28,10 +29,10 @@ export function applyNeeds(world: World, animal: Animal): void {
   if (hot) {
     animal.necesidades.sed = clamp100(animal.necesidades.sed + 0.02);
   }
-  if (world.reglas.clima === 'tormenta') {
+  if (clima === 'tormenta') {
     animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.04);
   }
-  if (world.reglas.clima === 'niebla') {
+  if (clima === 'niebla') {
     animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 0.015);
   }
   if (season === 'verano' && (animal.ubicacion === 'pradera' || animal.ubicacion === 'caza') && !night) {

@@ -206,8 +206,9 @@ export interface Animal {
   ultimaDecision: DecisionRecord | null;
   cerebro: Brain;
   aprendizaje?: BrainLearningState;
-  generacion?: number;
-}
+     generacion?: number;
+   linaje?: string;
+ }
 
 export interface WorldRules {
   agresividad: number;
@@ -240,6 +241,8 @@ export interface World {
   almacen: { comida: number; materiales: number; medicina: number };
   /** Recursos por ubicación (Fase 4). */
   recursosUbicacion: Record<string, { comida: number; materiales: number; medicina: number }>;
+  /** Clima regional (Fase 5), opcional. Si falta, se usa el clima global. */
+  climaRegional?: Record<string, 'templado' | 'lluvia' | 'sequia' | 'frio' | 'nieve' | 'ola_calor' | 'ola_frio' | 'tormenta' | 'niebla'>;
   /** Analítica evolutiva (Fase 7), opcional. */
   evolucionStats?: { generacion: number; genesPromedio: Genes }[];
   animales: Animal[];
