@@ -27,9 +27,10 @@ audita como: Hecha, Parcial o Pendiente.
 
 ## Fase 4 — Ecosistema y biomas
 - Estado: Parcial.
-- Hecho: estaciones, clima, catástrofes, 15 locaciones.
-- Pendiente: biomas data-driven (6), recursos dinámicos, cadena alimentaria,
-  capacidad de carga.
+- Hecho: estaciones, clima, catástrofes, 15 locaciones; biomas data-driven (6) en
+  `src/sim/biomes.ts` con asignación por ubicación.
+- Pendiente: recursos dinámicos por mundo (evitar estado compartido), cadena
+  alimentaria, capacidad de carga.
 
 ## Fase 5 — Clima, estaciones y adaptación
 - Estado: Parcial.
