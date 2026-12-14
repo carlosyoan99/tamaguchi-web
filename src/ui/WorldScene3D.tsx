@@ -682,6 +682,35 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     clinic.position.y = terrainHeight(clinic.position.x, clinic.position.z) + 0.5;
     clinic.castShadow = true;
     scene.add(clinic);
+    // Cruz roja clínica
+    const crossMat = new THREE.MeshStandardMaterial({ color: 0xd94a4a, roughness: 0.7 });
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.05), crossMat);
+    crossV.position.set(clinic.position.x, clinic.position.y + 0.7, clinic.position.z + 0.56);
+    scene.add(crossV);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.05), crossMat);
+    crossH.position.set(clinic.position.x, clinic.position.y + 0.72, clinic.position.z + 0.56);
+    scene.add(crossH);
+
+    // Detalles por tipo de locación (variedad).
+    const propRand = seededRandom(world.seed ^ 0x10c);
+    const addProps = (loc: LocationId, count: number, make: (i:number,x:number,z:number)=>THREE.Object3D) => {
+      const c = LOCATION_VECTOR[loc];
+      for (let i=0;i<count;i++){ const a=i*2.399+propRand()*0.6; const r=1.2+propRand()*2.2; const x=c.x+Math.cos(a)*r; const z=c.z+Math.sin(a)*r; const obj=make(i,x,z); scene.add(obj); registerDecor(obj, 45); }
+    };
+    addProps('pradera', 10, (_i,x,z)=>{ const f=new THREE.Mesh(new THREE.SphereGeometry(0.08,6,6), new THREE.MeshStandardMaterial({color: propRand()>0.5?0xffd36a:0xffffff, roughness:0.9})); f.position.set(x,terrainHeight(x,z)+0.08,z); return f; });
+    addProps('pradera2', 10, (_i,x,z)=>{ const f=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.28,4), new THREE.MeshStandardMaterial({color:0x8ecf5a, roughness:1})); f.position.set(x,terrainHeight(x,z)+0.14,z); return f; });
+    addProps('bosque', 8, (_i,x,z)=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(0.09,7,6), new THREE.MeshStandardMaterial({color:0xc95a5a, roughness:0.95})); m.position.set(x,terrainHeight(x,z)+0.07,z); m.scale.y=0.7; return m; });
+    addProps('bosque2', 8, (_i,x,z)=>{ const log=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.09,0.6,6), trunkMat); log.rotation.z=Math.PI/2; log.position.set(x,terrainHeight(x,z)+0.09,z); return log; });
+    addProps('rio', 10, (_i,x,z)=>{ const reed=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.02,0.5,5), new THREE.MeshStandardMaterial({color:0x6f9a4a, roughness:1})); reed.position.set(x,terrainHeight(x,z)+0.25,z); return reed; });
+    addProps('rio2', 10, (_i,x,z)=>{ const reed=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.02,0.45,5), new THREE.MeshStandardMaterial({color:0x7aaa55, roughness:1})); reed.position.set(x,terrainHeight(x,z)+0.22,z); return reed; });
+    addProps('cueva', 7, (_i,x,z)=>{ const c=new THREE.Mesh(new THREE.OctahedronGeometry(0.12,0), new THREE.MeshStandardMaterial({color:0x8fd3ff, roughness:0.2, metalness:0.1, emissive:0x254a66, emissiveIntensity:0.25})); c.position.set(x,terrainHeight(x,z)+0.16,z); return c; });
+    addProps('cueva2', 7, (_i,x,z)=>{ const c=new THREE.Mesh(new THREE.OctahedronGeometry(0.1,0), new THREE.MeshStandardMaterial({color:0xb9a7ff, roughness:0.25, metalness:0.1, emissive:0x2a1f44, emissiveIntensity:0.2})); c.position.set(x,terrainHeight(x,z)+0.15,z); return c; });
+    addProps('mercado', 6, (_i,x,z)=>{ const crate=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.22,0.28), new THREE.MeshStandardMaterial({color:0xb07a4a, roughness:0.95})); crate.position.set(x,terrainHeight(x,z)+0.11,z); crate.rotation.y=propRand()*Math.PI; return crate; });
+    addProps('aldea', 6, (_i,x,z)=>{ const lamp=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.5,6), new THREE.MeshStandardMaterial({color:0x6a5a4a, roughness:1})); lamp.position.set(x,terrainHeight(x,z)+0.25,z); return lamp; });
+    addProps('aldea2', 6, (_i,x,z)=>{ const barrel=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.14,0.28,8), new THREE.MeshStandardMaterial({color:0x8a623f, roughness:0.95})); barrel.position.set(x,terrainHeight(x,z)+0.14,z); return barrel; });
+    addProps('escuela', 5, (_i,x,z)=>{ const bench=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.08,0.18), new THREE.MeshStandardMaterial({color:0x8a6a4a, roughness:0.9})); bench.position.set(x,terrainHeight(x,z)+0.12,z); return bench; });
+    addProps('caza', 8, (_i,x,z)=>{ const bone=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.28,5), new THREE.MeshStandardMaterial({color:0xded8c8, roughness:0.9})); bone.rotation.z=Math.PI/2; bone.rotation.y=propRand()*Math.PI; bone.position.set(x,terrainHeight(x,z)+0.05,z); return bone; });
+    addProps('caza2', 8, (_i,x,z)=>{ const stake=new THREE.Mesh(new THREE.ConeGeometry(0.05,0.35,5), trunkMat); stake.position.set(x,terrainHeight(x,z)+0.17,z); return stake; });
     // Ríos, lagos y humedales: agua que sigue el relieve.
     const rio = LOCATION_VECTOR.rio;
     const rio2 = LOCATION_VECTOR.rio2;

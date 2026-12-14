@@ -51,11 +51,14 @@ export class AnimalAnimator {
     const next = this.actions.get(name) ?? this.actions.get('idle');
     if (!next || this.current === next.getClip().name) return;
     const previous = this.current ? this.actions.get(this.current) : undefined;
+    const lower = name.toLowerCase();
+    const speed = lower.includes('run') ? 1.15 : lower.includes('walk') ? 1.0 : lower.includes('sleep') || lower.includes('idle') ? 0.85 : 1.0;
     next.reset();
     next.setLoop(THREE.LoopRepeat, Infinity);
     next.clampWhenFinished = false;
     next.enabled = true;
     next.setEffectiveWeight(1);
+    next.setEffectiveTimeScale(speed);
     next.play();
     if (previous && previous !== next) {
       previous.crossFadeTo(next, 0.18, false);

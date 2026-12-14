@@ -95,15 +95,23 @@ export function cloneModelMaterials(
     if (!mesh.isMesh) return;
     const source = mesh.material as THREE.Material | THREE.Material[];
     const own = /body|head/i.test(mesh.name);
+    const polish = (material: THREE.MeshStandardMaterial) => {
+      if ('roughness' in material) material.roughness = Math.min(1, Math.max(0.25, material.roughness ?? 0.8));
+      if ('metalness' in material) material.metalness = Math.min(0.25, material.metalness ?? 0);
+      material.envMapIntensity = 0.6;
+      material.needsUpdate = true;
+    };
     const assign = (material: THREE.Material): THREE.Material => {
       if (own) {
         const clone = material.clone() as THREE.MeshStandardMaterial;
+        polish(clone);
         tinted.push(clone);
         return clone;
       }
       const key = `${cacheKey}:${material.name || material.uuid}`;
       const cached = cache.get(key);
       if (cached) return cached;
+      polish(material as THREE.MeshStandardMaterial);
       cache.set(key, material);
       return material;
     };
