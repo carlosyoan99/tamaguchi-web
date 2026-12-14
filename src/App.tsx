@@ -1,5 +1,4 @@
 import { WorldPanel } from './ui/WorldPanel';
-import './App.css';
 
 export default function App() {
   return (

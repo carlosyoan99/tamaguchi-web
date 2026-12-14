@@ -1,11 +1,11 @@
 {
-  "name": "Tamaguchi Web",
+  "name": "Tamaguchi Mundo",
   "short_name": "Tamaguchi",
-  "description": "Mascota virtual con red neuronal propia.",
+  "description": "Simulación 3D local de animales con IA, sin red ni telemetría.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#1a1a2e",
-  "theme_color": "#7c6af7",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
   "icons": [
     { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

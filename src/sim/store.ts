@@ -370,6 +370,8 @@ export const useWorld = create<WorldStore>()((set, get) => ({
     clearWorld();
     simClock = null;
     simClockSpeed = 0;
+    pendingRequest = null;
+    workerBusy = false;
     const world = createWorld(randomSeed(), 24);
     set({
       world,
@@ -387,6 +389,10 @@ export const useWorld = create<WorldStore>()((set, get) => ({
   importWorld: (json) => {
     const world = deserializeWorld(json);
     if (!world) return { ok: false, error: 'El archivo no contiene un mundo válido.' };
+    simClock = null;
+    simClockSpeed = 0;
+    pendingRequest = null;
+    workerBusy = false;
     set({
       world,
       selectedId: world.animales.find((a) => a.viva)?.id ?? null,

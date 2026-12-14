@@ -3,7 +3,7 @@
 Simulación local de animales en 3D. No hay backend, LLM ni telemetría. Tú eres
 administrador y observador: los animales deciden solos con IA de utilidad.
 
-Estado actual: **v1.3.0**.
+Estado actual: **v1.3.3** (línea Mundo 3D).
 
 ## Qué incluye
 
@@ -31,6 +31,7 @@ Estado actual: **v1.3.0**.
 - Modos observar/inspeccionar/administrar, atajos, sonido y opciones de accesibilidad.
 - Guardado en localStorage y copia en IndexedDB. Sin datos que salgan del equipo.
 - CSP local en la compilación: solo recursos del mismo origen.
+- Importación/exportación JSON con validación básica de estructura.
 
 ## Stack
 

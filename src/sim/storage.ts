@@ -3,7 +3,7 @@ import { createBrain, isValidBrain, isBrainV1, migrateBrainV1ToV2 } from './neur
 import { clearWorldIdb, loadWorldFromIdb, saveWorldToIdb } from './idb';
 import { createWorld } from './world';
 import { LOCATIONS } from './catalog';
-import type { World } from './types';
+import type { CatastropheType, LocationId, Season, SimActionId, SimRole, SimStage, World } from './types';
 
 export const WORLD_SAVE_KEY = 'tamaguchi-world-1.2';
 
@@ -21,6 +21,54 @@ export function serializeWorld(world: World): string {
   return JSON.stringify(world);
 }
 
+const VALID_SEASONS: Season[] = ['primavera', 'verano', 'otono', 'invierno'];
+const VALID_CATASTROPHES: CatastropheType[] = ['sequia', 'tormenta', 'plaga', 'incendio'];
+const VALID_CLIMATES = ['templado', 'lluvia', 'sequia', 'frio', 'nieve', 'ola_calor', 'ola_frio', 'tormenta', 'niebla'] as const;
+const VALID_STAGES: SimStage[] = ['cria', 'juvenil', 'adulto', 'anciano', 'muerto'];
+const VALID_ROLES: SimRole[] = ['ninguno', 'lider', 'medico', 'maestro', 'constructor', 'recolector', 'explorador', 'guardian', 'cazador', 'cuidador', 'mediador', 'aprendiz'];
+const VALID_ACTIONS = new Set<SimActionId>([
+  'comer', 'beber', 'dormir', 'descansar', 'recolectar', 'cazar', 'construir', 'socializar', 'jugar',
+  'cuidar', 'curar', 'ensenar', 'cortejar', 'pelear', 'robar', 'intercambiar', 'esconderse', 'defender',
+  'pedir_ayuda', 'mediar', 'explorar', 'deambular',
+]);
+
+function asObject(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function safeInt(value: unknown, fallback: number, min: number, max: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(n)));
+}
+
+function safeNum(value: unknown, fallback: number, min: number, max: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function isLocationId(value: unknown): value is LocationId {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(LOCATIONS, value);
+}
+
+function sanitizeNumberMap(value: unknown, min: number, max: number, maxEntries = 200): Record<string, number> {
+  const obj = asObject(value);
+  if (!obj) return {};
+  const out: Record<string, number> = {};
+  for (const [key, v] of Object.entries(obj).slice(0, maxEntries)) {
+    if (typeof key !== 'string') continue;
+    const n = Number(v);
+    if (Number.isFinite(n)) out[key] = Math.max(min, Math.min(max, n));
+  }
+  return out;
+}
+
+function sanitizeStringArray(value: unknown, max = 200): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((v): v is string => typeof v === 'string').slice(0, max);
+}
+
 export function deserializeWorld(raw: string): World | null {
   try {
     // Copia de seguridad conceptual del guardado original antes de migrar.
@@ -33,47 +81,102 @@ export function deserializeWorld(raw: string): World | null {
     }
     const parsed = JSON.parse(raw) as Partial<World>;
     if (!parsed || (parsed.version !== 1 && parsed.version !== 2) || !Array.isArray(parsed.animales)) return null;
+
+    const defaultResources = Object.fromEntries(Object.values(LOCATIONS).map((l) => [l.id, { ...l.recursos }])) as World['recursosUbicacion'];
+    const parsedResources = asObject(parsed.recursosUbicacion);
+    const recursosUbicacion = { ...defaultResources };
+    if (parsedResources) {
+      for (const [id, value] of Object.entries(parsedResources)) {
+        if (!isLocationId(id)) continue;
+        const r = asObject(value);
+        if (!r) continue;
+        recursosUbicacion[id] = {
+          comida: safeNum(r.comida, defaultResources[id].comida, 0, 9999),
+          materiales: safeNum(r.materiales, defaultResources[id].materiales, 0, 9999),
+          medicina: safeNum(r.medicina, defaultResources[id].medicina, 0, 9999),
+        };
+      }
+    }
+
+    const reglasRaw = asObject(parsed.reglas);
+    const clima = typeof reglasRaw?.clima === 'string' && (VALID_CLIMATES as readonly string[]).includes(reglasRaw.clima)
+      ? (reglasRaw.clima as World['reglas']['clima'])
+      : 'templado';
+    const climaRegionalRaw = asObject(parsed.climaRegional);
+    const climaRegional = climaRegionalRaw
+      ? Object.fromEntries(
+          Object.entries(climaRegionalRaw)
+            .filter(([k, v]) => isLocationId(k) && typeof v === 'string' && (VALID_CLIMATES as readonly string[]).includes(v))
+            .slice(0, 50),
+        ) as World['climaRegional']
+      : undefined;
+
     const world: World = {
       version: 2,
       seed: Number(parsed.seed) >>> 0,
       dia: Math.max(1, Math.floor(Number(parsed.dia) || 1)),
       minuto: Math.max(0, Math.min(1439, Math.floor(Number(parsed.minuto) || 0))),
-      estacion: ['primavera', 'verano', 'otono', 'invierno'].includes(String(parsed.estacion))
-        ? parsed.estacion!
-        : 'primavera',
-      catastrofe:
-        parsed.catastrofe && typeof parsed.catastrofe.tipo === 'string'
-          ? {
-              tipo: parsed.catastrofe.tipo,
-              diasRestantes: Math.max(0, Math.floor(Number(parsed.catastrofe.diasRestantes) || 0)),
-            }
-          : null,
+      estacion: VALID_SEASONS.includes(parsed.estacion as Season) ? (parsed.estacion as Season) : 'primavera',
+      catastrofe: (() => {
+        const c = asObject(parsed.catastrofe);
+        const tipo = typeof c?.tipo === 'string' ? c.tipo : null;
+        if (!tipo || !VALID_CATASTROPHES.includes(tipo as CatastropheType)) return null;
+        return { tipo: tipo as CatastropheType, diasRestantes: safeInt(c?.diasRestantes, 0, 0, 999) };
+      })(),
       almacen: {
-        comida: Math.max(0, Number(parsed.almacen?.comida) || 40),
-        materiales: Math.max(0, Number(parsed.almacen?.materiales) || 30),
-        medicina: Math.max(0, Number(parsed.almacen?.medicina) || 10),
+        comida: safeNum(asObject(parsed.almacen)?.comida, 40, 0, 999999),
+        materiales: safeNum(asObject(parsed.almacen)?.materiales, 30, 0, 999999),
+        medicina: safeNum(asObject(parsed.almacen)?.medicina, 10, 0, 999999),
       },
-      recursosUbicacion: parsed.recursosUbicacion && typeof parsed.recursosUbicacion === 'object'
-        ? parsed.recursosUbicacion as World['recursosUbicacion']
-        : Object.fromEntries(Object.values(LOCATIONS).map((l) => [l.id, { ...l.recursos }])),
-      animales: parsed.animales,
-      eventos: Array.isArray(parsed.eventos) ? parsed.eventos.slice(-300) : [],
+      recursosUbicacion,
+      animales: [],
+      eventos: Array.isArray(parsed.eventos)
+        ? parsed.eventos
+            .filter((e): e is World['eventos'][number] => !!asObject(e) && typeof (e as { tipo?: unknown }).tipo === 'string')
+            .slice(-300)
+            .map((e) => {
+              const ev = e as unknown as Record<string, unknown>;
+              return {
+                ...ev,
+                id: typeof ev.id === 'string' ? ev.id : `evt-${Math.random().toString(36).slice(2, 10)}`,
+                dia: safeInt(ev.dia, 1, 1, 999999),
+                minuto: safeInt(ev.minuto, 0, 0, 1439),
+                tipo: String(ev.tipo),
+                texto: typeof ev.texto === 'string' ? ev.texto.slice(0, 500) : '',
+                ubicacion: isLocationId(ev.ubicacion) ? ev.ubicacion : undefined,
+                involucrados: sanitizeStringArray(ev.involucrados, 20),
+              } as World['eventos'][number];
+            })
+        : [],
       reglas: {
-        agresividad: 50,
-        escasez: 30,
-        natalidad: 50,
-        clima: 'templado',
-        evolucion: true,
-        ...(parsed.reglas ?? {}),
+        agresividad: safeNum(reglasRaw?.agresividad, 50, 0, 100),
+        escasez: safeNum(reglasRaw?.escasez, 30, 0, 100),
+        natalidad: safeNum(reglasRaw?.natalidad, 50, 0, 100),
+        clima,
+        evolucion: typeof reglasRaw?.evolucion === 'boolean' ? reglasRaw.evolucion : true,
       },
       pausado: parsed.pausado === true,
       velocidad: [1, 10, 60].includes(Number(parsed.velocidad)) ? Number(parsed.velocidad) : 1,
       siguienteId: Math.max(1, Math.floor(Number(parsed.siguienteId) || 1)),
       refugio: Math.max(0, Math.min(100, Number(parsed.refugio) || 0)),
+      ...(climaRegional && Object.keys(climaRegional).length > 0 ? { climaRegional } : {}),
     };
-    // Sanea números corruptos para que un save viejo no rompa el tick.
-    for (const animal of world.animales) {
-      if (!animal || typeof animal.id !== 'string') return null;
+
+    const seenIds = new Set<string>();
+    for (const rawAnimal of parsed.animales) {
+      const a = asObject(rawAnimal);
+      if (!a || typeof a.id !== 'string' || !a.id || seenIds.has(a.id)) continue;
+      seenIds.add(a.id);
+      const animal: any = { ...a };
+
+      animal.nombre = typeof animal.nombre === 'string' && animal.nombre.trim() ? animal.nombre.slice(0, 60) : animal.id;
+      animal.especie = typeof animal.especie === 'string' ? animal.especie : 'conejo';
+      animal.sexo = animal.sexo === 'macho' || animal.sexo === 'hembra' ? animal.sexo : 'hembra';
+      animal.edadDias = safeInt(animal.edadDias, 0, 0, 999999);
+      animal.stage = VALID_STAGES.includes(animal.stage as SimStage) ? animal.stage : 'adulto';
+      animal.generacion = safeInt(animal.generacion, 0, 0, 999999);
+      animal.rol = VALID_ROLES.includes(animal.rol as SimRole) ? animal.rol : 'ninguno';
+      animal.personalidad = asObject(animal.personalidad) ?? {};
       animal.necesidades = {
         hambre: safe(animal.necesidades?.hambre),
         sed: safe(animal.necesidades?.sed),
@@ -88,31 +191,50 @@ export function deserializeWorld(raw: string): World | null {
         heridas: safe(animal.salud?.heridas),
         infeccion: safe(animal.salud?.infeccion),
         dolor: safe(animal.salud?.dolor),
-        embarazoDias: Math.max(0, Math.floor(Number(animal.salud?.embarazoDias) || 0)),
+        embarazoDias: safeInt(animal.salud?.embarazoDias, 0, 0, 9999),
       };
-      animal.relaciones = animal.relaciones ?? {};
-      if (typeof animal.generacion !== 'number') animal.generacion = 0;
-      animal.memoria = Array.isArray(animal.memoria) ? animal.memoria : [];
-      animal.hijosIds = Array.isArray(animal.hijosIds) ? animal.hijosIds : [];
-      animal.padresIds = Array.isArray(animal.padresIds) ? animal.padresIds : [];
+      animal.ubicacion = isLocationId(animal.ubicacion) ? animal.ubicacion : (Object.keys(LOCATIONS)[0] as LocationId);
+      animal.posicion = asObject(animal.posicion) && Number.isFinite(Number((animal.posicion as any).x)) && Number.isFinite(Number((animal.posicion as any).y))
+        ? { x: Number((animal.posicion as any).x), y: Number((animal.posicion as any).y) }
+        : { x: 0, y: 0 };
+      animal.rumbo = Number.isFinite(Number(animal.rumbo)) ? Number(animal.rumbo) : 0;
+      animal.ultimoEvento = safeInt(animal.ultimoEvento, world.dia, 0, 999999);
+      animal.accion = typeof animal.accion === 'string' && VALID_ACTIONS.has(animal.accion as SimActionId) ? animal.accion : null;
+      animal.accionRestante = safeInt(animal.accionRestante, 0, 0, 999999);
+      animal.objetivoId = typeof animal.objetivoId === 'string' ? animal.objetivoId : null;
+      animal.relaciones = sanitizeNumberMap(animal.relaciones, -100, 100, 500);
+      animal.viva = animal.viva !== false;
+      animal.parejaId = typeof animal.parejaId === 'string' ? animal.parejaId : null;
+      animal.memoria = Array.isArray(animal.memoria) ? animal.memoria.slice(-64) : [];
+      animal.hijosIds = sanitizeStringArray(animal.hijosIds, 200);
+      animal.padresIds = sanitizeStringArray(animal.padresIds, 2);
+      animal.cromosomas = Array.isArray(animal.cromosomas) ? animal.cromosomas.slice(0, 32) : [];
       animal.inventario = {
-        comida: Math.max(0, Number(animal.inventario?.comida) || 0),
-        materiales: Math.max(0, Number(animal.inventario?.materiales) || 0),
-        medicina: Math.max(0, Number(animal.inventario?.medicina) || 0),
+        comida: safeNum(animal.inventario?.comida, 0, 0, 999999),
+        materiales: safeNum(animal.inventario?.materiales, 0, 0, 999999),
+        medicina: safeNum(animal.inventario?.medicina, 0, 0, 999999),
       };
-      animal.accion = animal.accion ?? null;
-      animal.accionRestante = Math.max(0, Number(animal.accionRestante) || 0);
-      animal.objetivoId = animal.objetivoId ?? null;
       animal.plan =
-        animal.plan && Array.isArray(animal.plan.ruta)
+        animal.plan && Array.isArray((animal.plan as { ruta?: unknown }).ruta)
           ? {
-              accion: animal.plan.accion,
-              objetivoId: animal.plan.objetivoId ?? null,
-              ruta: animal.plan.ruta.filter((id) => Object.prototype.hasOwnProperty.call(LOCATIONS, id)),
+              accion: typeof (animal.plan as { accion?: unknown }).accion === 'string' && VALID_ACTIONS.has((animal.plan as { accion: SimActionId }).accion)
+                ? (animal.plan as { accion: SimActionId }).accion
+                : 'explorar',
+              objetivoId: typeof (animal.plan as { objetivoId?: unknown }).objetivoId === 'string'
+                ? (animal.plan as { objetivoId: string }).objetivoId
+                : null,
+              ruta: ((animal.plan as { ruta: unknown[] }).ruta).filter(isLocationId).slice(0, 20),
             }
           : null;
-      animal.reputacionLocal =
-        animal.reputacionLocal && typeof animal.reputacionLocal === 'object' ? animal.reputacionLocal : {};
+      animal.reputacionLocal = asObject(animal.reputacionLocal)
+        ? Object.fromEntries(
+            Object.entries(animal.reputacionLocal as Record<string, unknown>)
+              .filter(([k]) => isLocationId(k))
+              .slice(0, 30)
+              .map(([k, v]) => [k, sanitizeNumberMap(v, -100, 100, 200)]),
+          )
+        : {};
+
       if (isBrainV1(animal.cerebro)) {
         animal.cerebro = migrateBrainV1ToV2(animal.cerebro);
       } else if (!isValidBrain(animal.cerebro)) {
@@ -145,7 +267,12 @@ export function deserializeWorld(raw: string): World | null {
         animal.aprendizaje.capacidadMemoria ??= 32;
         animal.aprendizaje.memoria ??= [];
       }
+
+      world.animales.push(animal);
     }
+
+    world.siguienteId = Math.max(world.siguienteId, world.animales.length + 1);
+    if (world.animales.length === 0) return null;
     return world;
   } catch {
     return null;

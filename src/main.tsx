@@ -24,7 +24,7 @@ async function bootstrap(): Promise<void> {
       <App />
     </React.StrictMode>,
   );
-  // Simulación local: sin Dexie ni persistencia clásica.
+  // Simulación local: persistencia en localStorage/IndexedDB, sin backend.
 }
 
 const rootEl = document.getElementById('root');
