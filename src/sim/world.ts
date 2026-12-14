@@ -586,13 +586,15 @@ export function scoreActions(world: World, animal: Animal, perceptionIndex?: Spa
   const hungerUrgency = n.hambre > 70 ? (n.hambre - 70) * 2.2 : 0;
   const thirstUrgency = n.sed > 70 ? (n.sed - 70) * 2.4 : 0;
   const lifeUrgency = h.vida < 45 ? (45 - h.vida) * 1.5 : 0;
-  if (foodAvailable(world, animal)) {
+  const hasFoodHere = foodAvailable(world, animal);
+  if (hasFoodHere) {
     list.push(candidate(animal, 'comer', n.hambre * 1.9 + (animal.inventario.comida > 0 ? 24 : 14) + hungerUrgency));
-  } else if (n.hambre > 45) {
-    // Sin comida aquí: explorar/recolectar son más atractivos.
-    list.push(candidate(animal, 'explorar', n.hambre * 0.9 + hungerUrgency * 0.8 + p.curiosidad * 0.1));
+  } else if (n.hambre > 35) {
+    // Ir a buscar comida a otra zona (el movimiento lo lleva a una ubicación con recursos).
+    list.push(candidate(animal, 'comer', n.hambre * 1.35 + hungerUrgency + (animal.inventario.comida > 0 ? 18 : 0)));
+    list.push(candidate(animal, 'explorar', n.hambre * 0.5 + p.curiosidad * 0.15));
   }
-  list.push(candidate(animal, 'beber', n.sed * 1.95 + (animal.ubicacion === 'rio' || animal.ubicacion === 'rio2' ? 18 : 2) + thirstUrgency));
+  list.push(candidate(animal, 'beber', n.sed * 1.95 + (animal.ubicacion === 'rio' || animal.ubicacion === 'rio2' ? 18 : 4) + thirstUrgency));
   list.push(
     candidate(
       animal,

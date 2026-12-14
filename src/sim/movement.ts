@@ -1,12 +1,55 @@
-import { LOCATION_LIST } from './catalog';
+import { LOCATION_LIST, LOCATIONS, SPECIES } from './catalog';
+import { LOCATION_GRAPH } from './navmesh';
 import type { Animal, LocationId, SimActionId, World } from './types';
 
-export function actionLocation(world: World, animal: Animal, action: SimActionId, target: Animal | null): LocationId {
-  const natural = actionLocationCore(world, animal, action, target);
+function dist(a: LocationId, b: LocationId): number {
+  if (a === b) return 0;
+  const seen = new Set<LocationId>([a]);
+  const q: Array<{ id: LocationId; d: number }> = [{ id: a, d: 0 }];
+  while (q.length) {
+    const cur = q.shift()!;
+    for (const n of LOCATION_GRAPH[cur.id] ?? []) {
+      if (seen.has(n)) continue;
+      if (n === b) return cur.d + 1;
+      seen.add(n);
+      q.push({ id: n, d: cur.d + 1 });
+    }
+  }
+  return 999;
+}
+
+function locationCrowd(world: World): Map<LocationId, number> {
   const counts = new Map<LocationId, number>();
   for (const loc of LOCATION_LIST) counts.set(loc.id, 0);
   for (const a of world.animales) if (a.viva) counts.set(a.ubicacion, (counts.get(a.ubicacion) ?? 0) + 1);
-  if ((counts.get(natural) ?? 0) > 12) {
+  return counts;
+}
+
+function bestLocation(
+  world: World,
+  animal: Animal,
+  candidates: LocationId[],
+  score: (id: LocationId) => number,
+): LocationId {
+  const crowd = locationCrowd(world);
+  let best = candidates[0] ?? animal.ubicacion;
+  let bestScore = -Infinity;
+  for (const id of candidates) {
+    const d = dist(animal.ubicacion, id);
+    const c = crowd.get(id) ?? 0;
+    const s = score(id) - d * 6 - Math.max(0, c - 8) * 2;
+    if (s > bestScore) { bestScore = s; best = id; }
+  }
+  return best;
+}
+
+export function actionLocation(world: World, animal: Animal, action: SimActionId, target: Animal | null): LocationId {
+  const natural = actionLocationCore(world, animal, action, target);
+  // No desviar acciones críticas de supervivencia por hacinamiento.
+  const critical = action === 'comer' || action === 'beber' || action === 'dormir' || action === 'curar' || action === 'descansar';
+  if (critical) return natural;
+  const counts = locationCrowd(world);
+  if ((counts.get(natural) ?? 0) > 14) {
     let best = natural;
     let bestCount = Infinity;
     for (const loc of LOCATION_LIST) {
@@ -19,45 +62,81 @@ export function actionLocation(world: World, animal: Animal, action: SimActionId
 }
 
 function actionLocationCore(world: World, animal: Animal, action: SimActionId, target: Animal | null): LocationId {
+  const res = (id: LocationId) => world.recursosUbicacion?.[id] ?? LOCATIONS[id].recursos;
+  const diet = SPECIES[animal.especie].dieta;
+
   switch (action) {
-    case 'beber': return 'rio';
-    case 'dormir': return 'cueva';
-    case 'recolectar': return animal.especie === 'castor' ? 'rio' : 'bosque';
-    case 'cazar': return 'caza';
-    case 'construir': return 'aldea';
+    case 'comer':
+      return bestLocation(world, animal, LOCATION_LIST.map((l) => l.id), (id) => {
+        const r = res(id);
+        const herb = diet === 'herbivoro' ? (id === 'pradera' || id === 'pradera2' || id === 'bosque' || id === 'bosque2' ? 18 : 0) : 0;
+        const omni = diet === 'omnivoro' ? (id === 'bosque' || id === 'aldea' || id === 'mercado' ? 10 : 0) : 0;
+        const carc = diet === 'carnivoro' ? (id === 'caza' || id === 'caza2' ? 12 : 0) : 0;
+        return r.comida + herb + omni + carc;
+      });
+    case 'beber':
+      return bestLocation(world, animal, ['rio', 'rio2', 'pradera2', 'bosque2'] as LocationId[], (id) => (id.startsWith('rio') ? 100 : 30) + (res(id).comida * 0.1));
+    case 'dormir':
+      return bestLocation(world, animal, ['cueva', 'cueva2', 'aldea', 'aldea2', 'bosque'] as LocationId[], (id) => {
+        const shelter = id.includes('cueva') ? 60 : id.includes('aldea') ? 45 : 20;
+        const safety = (1 - LOCATIONS[id].riesgo) * 30;
+        return shelter + safety + res(id).medicina * 0.2;
+      });
+    case 'descansar':
+      if (animal.salud.vida < 45 || animal.salud.heridas > 30) return bestLocation(world, animal, ['cueva', 'cueva2', 'aldea', 'aldea2'] as LocationId[], (id) => (id.includes('cueva') ? 40 : 30));
+      return animal.ubicacion;
+    case 'recolectar':
+      return bestLocation(world, animal, LOCATION_LIST.map((l) => l.id), (id) => {
+        const r = res(id);
+        return r.comida * 0.8 + r.materiales * 1.2 + (id === 'bosque' || id === 'bosque2' || id === 'pradera' ? 12 : 0);
+      });
+    case 'cazar':
+      return bestLocation(world, animal, ['caza', 'caza2', 'pradera', 'pradera2', 'bosque'] as LocationId[], (id) => {
+        const prey = id.startsWith('caza') ? 40 : id.startsWith('pradera') ? 20 : 10;
+        return prey + (1 - LOCATIONS[id].riesgo) * 10;
+      });
+    case 'construir':
+      return bestLocation(world, animal, ['aldea', 'aldea2', 'bosque'] as LocationId[], (id) => res(id).materiales + (id.includes('aldea') ? 30 : 10));
+    case 'curar':
+      return bestLocation(world, animal, ['clinica', 'aldea', 'aldea2', animal.ubicacion] as LocationId[], (id) => (id === 'clinica' ? 80 : id.includes('aldea') ? 30 : 10) + res(id).medicina * 2);
+    case 'cuidar':
+      return target?.ubicacion ?? (animal.salud.vida < 50 ? 'clinica' : 'aldea');
     case 'socializar':
-    case 'jugar': return target?.ubicacion ?? 'aldea';
-    case 'ensenar': return target?.ubicacion ?? 'escuela';
-    case 'cuidar': return target?.ubicacion ?? 'clinica';
-    case 'curar': return target?.ubicacion ?? 'clinica';
-    case 'intercambiar': return 'mercado';
+    case 'jugar':
+      return target?.ubicacion ?? bestLocation(world, animal, ['aldea', 'aldea2', 'pradera', 'pradera2', 'mercado'] as LocationId[], (id) => (id.includes('aldea') ? 35 : 20));
+    case 'ensenar':
+      return target?.ubicacion ?? 'escuela';
+    case 'intercambiar':
+      return 'mercado';
     case 'esconderse':
-      return animal.ubicacion === 'bosque' || animal.ubicacion === 'cueva' || animal.ubicacion === 'caza'
-        ? animal.ubicacion : 'cueva';
+      return bestLocation(world, animal, ['cueva', 'cueva2', 'bosque', 'bosque2'] as LocationId[], (id) => (id.includes('cueva') ? 50 : 25));
     case 'defender':
-      return animal.ubicacion === 'caza' || animal.ubicacion === 'aldea' ? animal.ubicacion : 'caza';
-    case 'pedir_ayuda': return animal.ubicacion;
+      return animal.ubicacion === 'caza' || animal.ubicacion === 'aldea' || animal.ubicacion === 'aldea2' ? animal.ubicacion : 'aldea';
+    case 'pedir_ayuda':
+      return bestLocation(world, animal, ['aldea', 'aldea2', 'clinica', 'escuela'] as LocationId[], (id) => (id === 'clinica' ? 50 : 35));
     case 'mediar':
-      return animal.ubicacion === 'aldea' || animal.ubicacion === 'escuela' ? animal.ubicacion : 'escuela';
-    case 'cortejar': return 'pradera';
+      return animal.ubicacion === 'aldea' || animal.ubicacion === 'escuela' || animal.ubicacion === 'aldea2' ? animal.ubicacion : 'escuela';
+    case 'cortejar':
+      return target?.ubicacion ?? bestLocation(world, animal, ['pradera', 'pradera2', 'bosque', 'aldea'] as LocationId[], (id) => (id.startsWith('pradera') ? 35 : 20));
     case 'pelear':
-    case 'robar': return target?.ubicacion ?? animal.ubicacion;
-    case 'explorar':
-      return LOCATION_LIST[Math.floor((world.dia + animal.edadDias) % LOCATION_LIST.length)].id;
-    default: {
-      const here = world.animales.filter((a) => a.viva && a.ubicacion === animal.ubicacion).length;
-      if (here <= 8) return animal.ubicacion;
-      const counts = new Map<LocationId, number>();
-      for (const loc of LOCATION_LIST) counts.set(loc.id, 0);
-      for (const a of world.animales) if (a.viva) counts.set(a.ubicacion, (counts.get(a.ubicacion) ?? 0) + 1);
-      let best = animal.ubicacion;
-      let bestCount = Infinity;
-      for (const loc of LOCATION_LIST) {
-        const c = counts.get(loc.id) ?? 0;
-        if (c < bestCount) { bestCount = c; best = loc.id; }
-      }
-      return best;
+    case 'robar':
+      return target?.ubicacion ?? animal.ubicacion;
+    case 'explorar': {
+      const visited = new Set(
+        animal.memoria
+          .slice(-8)
+          .map((m) => (m as unknown as { ubicacion?: LocationId }).ubicacion)
+          .filter((v): v is LocationId => typeof v === 'string'),
+      );
+      return bestLocation(world, animal, LOCATION_LIST.map((l) => l.id), (id) => {
+        const r = res(id);
+        const novelty = visited.has(id) ? 0 : 30;
+        return novelty + r.comida * 0.3 + r.materiales * 0.2 + (1 - LOCATIONS[id].riesgo) * 15;
+      });
     }
+    case 'deambular':
+      return animal.ubicacion;
+    default:
+      return animal.ubicacion;
   }
 }
-
