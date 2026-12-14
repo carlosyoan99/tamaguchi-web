@@ -762,6 +762,20 @@ export function WorldPanel() {
         <span><strong>{Math.round(stats.parejas)}</strong> parejas</span>
         <span><strong>{Math.round(world.refugio)}%</strong> refugio</span>
         <span><strong>{fps ?? '—'}</strong> FPS</span>
+        {(() => {
+          const vivos = world.animales.filter((a) => a.viva);
+          if (!vivos.length) return null;
+          const avgGen = vivos.reduce((s,a)=>s+(a.generacion??0),0)/vivos.length;
+          const maxGen = vivos.reduce((m,a)=>Math.max(m,a.generacion??0),0);
+          const avgFit = vivos.reduce((s,a)=>s+(a.aprendizaje?.fitness??0),0)/vivos.length;
+          return (
+            <>
+              <span><strong>{avgGen.toFixed(1)}</strong> gen media</span>
+              <span><strong>{maxGen}</strong> gen máx</span>
+              <span><strong>{(avgFit*100).toFixed(0)}%</strong> fitness</span>
+            </>
+          );
+        })()}
         {modo === 'administrar' && renderStats && (
           <span>
             <strong>{renderStats.drawCalls}</strong> llamadas · {renderStats.visibleAnimals}/{renderStats.totalAnimals} visibles ·{' '}

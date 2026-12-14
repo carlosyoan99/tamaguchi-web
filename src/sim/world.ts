@@ -1106,6 +1106,16 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     const w = learning.rewardWeights ?? { necesidades: 1, vida: 1, heridas: 1 };
     let reward =
       ((dn + ds + dsu + dsec + dsoc) / 500) * w.necesidades + (dvida / 100) * w.vida + (dheridas / 100) * w.heridas;
+    // Adaptación ambiental: sobrevivir con estabilidad en condiciones duras refuerza conducta.
+    const harsh = (world.reglas.clima !== 'templado' ? 0.15 : 0)
+      + (world.catastrofe ? 0.2 : 0)
+      + (world.estacion === 'invierno' ? 0.1 : 0)
+      + (world.estacion === 'verano' ? 0.05 : 0);
+    const stable = (animal.necesidades.hambre < 60 && animal.necesidades.sed < 60 && animal.salud.vida > 55) ? 1 : -0.5;
+    reward += harsh * 0.15 * stable;
+    if (harsh > 0 && (action === 'esconderse' || action === 'dormir' || action === 'descansar') && animal.salud.vida > 50) {
+      reward += 0.03;
+    }
     if (!Number.isFinite(reward)) reward = 0;
     reward = Math.max(-1, Math.min(1, reward));
     // Estado siguiente y valor máximo para TD con descuento.
@@ -1114,8 +1124,9 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     const maxNext = nextOutputs.reduce((m, v) => Math.max(m, v), 0);
     const gamma = learning.gamma ?? 0.7;
     const target = reward + gamma * maxNext;
+    const adaptRate = Math.min(0.08, (learning.learningRate ?? 0.03) + (harsh > 0 ? 0.01 : 0));
     if (pending.actionIndex >= 0) {
-      animal.cerebro = trainBrain(animal.cerebro, pending.inputs, pending.actionIndex, target, learning.learningRate);
+      animal.cerebro = trainBrain(animal.cerebro, pending.inputs, pending.actionIndex, target, adaptRate);
     }
     // Buffer circular de experiencias.
     if (learning.memoria) {
@@ -1444,6 +1455,22 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
       const before = world.animales.length;
       advanceDay(world, dayRng);
       summary.nacimientos += Math.max(0, world.animales.length - before);
+      // Snapshot de evolución (ligero) para métricas UI.
+      const vivos = world.animales.filter((a) => a.viva);
+      if (vivos.length > 0) {
+        const avg = (fn: (a: Animal) => number) => vivos.reduce((s,a)=>s+fn(a),0)/vivos.length;
+        const avgGenes = {
+          velocidad: avg((a)=>a.genes.velocidad),
+          fuerza: avg((a)=>a.genes.fuerza),
+          resistencia: avg((a)=>a.genes.resistencia),
+          fertilidad: avg((a)=>a.genes.fertilidad),
+          longevidad: avg((a)=>a.genes.longevidad),
+          salud: avg((a)=>a.genes.salud),
+          temperamento: avg((a)=>a.genes.temperamento),
+        } as Genes;
+        const gen = Math.round(avg((a)=>a.generacion ?? 0));
+        world.evolucionStats = [...(world.evolucionStats ?? []).slice(-59), { generacion: gen, genesPromedio: avgGenes }];
+      }
     }
     const absoluteMinute = world.dia * 1440 + world.minuto;
     const rng = mulberry32((world.seed ^ Math.imul(absoluteMinute, 0x9e3779b1)) >>> 0);
