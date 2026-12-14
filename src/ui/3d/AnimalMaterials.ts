@@ -22,12 +22,24 @@ const RED_TINT = new THREE.Color(0xaa2222);
 const PREGNANT_TINT = new THREE.Color(0xff88aa);
 const BASE_COLOR = new THREE.Color();
 
-export function createAnimalMaterials(animal: Animal): AnimalMaterialSet {
+function variantTint(animal: Animal): THREE.Color {
   const color = new THREE.Color(SPECIES[animal.especie].color);
+  const seed = Array.from(animal.id).reduce((a,c)=>((a*33)^c.charCodeAt(0))>>>0, 5381);
+  const hsl = { h: 0, s: 0, l: 0 };
+  color.getHSL(hsl);
+  hsl.h = (hsl.h + ((seed % 13) - 6) * 0.01 + 1) % 1;
+  hsl.s = Math.max(0.15, Math.min(0.9, hsl.s + ((seed % 9) - 4) * 0.02));
+  hsl.l = Math.max(0.2, Math.min(0.75, hsl.l + ((Math.floor(seed / 7) % 9) - 4) * 0.02));
+  color.setHSL(hsl.h, hsl.s, hsl.l);
+  return color;
+}
+
+export function createAnimalMaterials(animal: Animal): AnimalMaterialSet {
+  const color = variantTint(animal);
   const body = new THREE.MeshStandardMaterial({
     color,
-    roughness: 0.74,
-    metalness: 0.02,
+    roughness: 0.72,
+    metalness: 0.03,
   });
   return {
     body,
@@ -49,7 +61,7 @@ export function createAnimalMaterials(animal: Animal): AnimalMaterialSet {
 
 /** Aplica el estado del animal a sus materiales propios. */
 export function applyAnimalAppearance(materials: AnimalMaterialSet, animal: Animal): void {
-  const base = BASE_COLOR.set(SPECIES[animal.especie].color);
+  const base = BASE_COLOR.copy(variantTint(animal));
   const material = materials.body;
   if (!animal.viva) {
     material.color.copy(base).multiplyScalar(0.35);
@@ -100,7 +112,7 @@ export function cloneModelMaterials(
 /** Aplica el estado del animal a los materiales individuales del modelo GLB. */
 export function applyModelAppearance(materials: THREE.MeshStandardMaterial[], animal: Animal): void {
   if (materials.length === 0) return;
-  const base = BASE_COLOR.set(SPECIES[animal.especie].color);
+  const base = BASE_COLOR.copy(variantTint(animal));
   for (const material of materials) {
     if (!animal.viva) {
       material.color.copy(base).multiplyScalar(0.35);

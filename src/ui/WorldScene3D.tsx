@@ -47,12 +47,21 @@ interface SceneHandle {
   dispose: () => void;
 }
 
-const LOCATION_VECTOR: Record<LocationId, THREE.Vector3> = Object.fromEntries(
-  Object.values(LOCATIONS).map((loc) => [
-    loc.id,
-    new THREE.Vector3((loc.x - 50) / MAP_SCALE, 0, (loc.y - 50) / MAP_SCALE),
-  ]),
-) as Record<LocationId, THREE.Vector3>;
+function makeLocationVectors(seed: number): Record<LocationId, THREE.Vector3> {
+  const rnd = seededRandom((seed ^ 0x9e3779b9) >>> 0);
+  return Object.fromEntries(
+    Object.values(LOCATIONS).map((loc) => {
+      const jitterX = (rnd() - 0.5) * 6.5;
+      const jitterZ = (rnd() - 0.5) * 6.5;
+      return [
+        loc.id,
+        new THREE.Vector3(((loc.x - 50) + jitterX) / (MAP_SCALE * 0.88), 0, ((loc.y - 50) + jitterZ) / (MAP_SCALE * 0.88)),
+      ];
+    }),
+  ) as Record<LocationId, THREE.Vector3>;
+}
+
+let LOCATION_VECTOR: Record<LocationId, THREE.Vector3> = makeLocationVectors(1);
 
 const EDGES: [LocationId, LocationId][] = [
   ['pradera', 'bosque'],
@@ -337,6 +346,7 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     const container = containerRef.current;
     if (!container) return;
     configureTerrain(world.seed);
+    LOCATION_VECTOR = makeLocationVectors(world.seed);
     let weather: THREE.Points | null = null;
 
     let renderer: THREE.WebGLRenderer;
