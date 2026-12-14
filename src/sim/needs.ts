@@ -50,16 +50,19 @@ export function applyNeeds(world: World, animal: Animal): void {
     animal.salud.vida = clamp100(animal.salud.vida - 0.01);
   }
 
-  if (animal.necesidades.hambre > 85) animal.salud.vida = clamp100(animal.salud.vida - 0.004);
-  if (animal.necesidades.sed > 85) animal.salud.vida = clamp100(animal.salud.vida - 0.006);
-  if (animal.necesidades.sueno > 90) animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.02);
-  if (animal.salud.heridas > 30) {
-    animal.salud.infeccion = clamp100(animal.salud.infeccion + 0.003 + animal.salud.heridas / 9000);
+  if (animal.necesidades.hambre > 88) animal.salud.vida = clamp100(animal.salud.vida - 0.003);
+  if (animal.necesidades.sed > 88) animal.salud.vida = clamp100(animal.salud.vida - 0.004);
+  if (animal.necesidades.sueno > 92) animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.015);
+  if (animal.salud.heridas > 35) {
+    animal.salud.infeccion = clamp100(animal.salud.infeccion + 0.002 + animal.salud.heridas / 10000);
   }
-  if (animal.salud.infeccion > 20) animal.salud.vida = clamp100(animal.salud.vida - 0.006);
-  if (animal.salud.heridas > 0) animal.salud.dolor = clamp100(animal.salud.dolor + 0.002);
-  if (animal.necesidades.hambre < 30 && animal.necesidades.sed < 30 && animal.salud.heridas < 10) {
-    animal.salud.vida = clamp100(animal.salud.vida + 0.004);
+  if (animal.salud.infeccion > 25) animal.salud.vida = clamp100(animal.salud.vida - 0.004);
+  if (animal.salud.heridas > 0) animal.salud.dolor = clamp100(animal.salud.dolor + 0.0015);
+  if (animal.necesidades.hambre < 35 && animal.necesidades.sed < 35 && animal.salud.heridas < 15) {
+    animal.salud.vida = clamp100(animal.salud.vida + 0.006);
   }
-  animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.01);
+  if (animal.necesidades.hambre < 55 && animal.necesidades.sed < 55 && animal.salud.fatiga < 55) {
+    animal.salud.vida = clamp100(animal.salud.vida + 0.002);
+  }
+  animal.salud.fatiga = clamp100(animal.salud.fatiga + 0.008);
 }

@@ -355,43 +355,47 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.18;
     renderer.domElement.className = 'world-canvas';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c1220);
-    scene.fog = new THREE.Fog(0x0c1220, 34, 92);
+    scene.background = new THREE.Color(0x9dc6f2);
+    scene.fog = new THREE.Fog(0xa9cceb, 50, 135);
 
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
-    camera.position.set(0, 30, 40);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 260);
+    camera.position.set(0, 28, 42);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.4, 0);
+    controls.target.set(0, 0.6, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
     controls.minDistance = 8;
-    controls.maxDistance = 78;
+    controls.maxDistance = 96;
     controls.maxPolarAngle = Math.PI * 0.47;
-    controls.minPolarAngle = Math.PI * 0.12;
-    controls.autoRotateSpeed = 0.6;
+    controls.minPolarAngle = Math.PI * 0.14;
+    controls.autoRotateSpeed = 0.45;
     controls.update();
 
-    scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x26301f, 1.25));
-    scene.add(new THREE.AmbientLight(0xffffff, 0.16));
-    const sun = new THREE.DirectionalLight(0xfff2cf, 2.35);
-    sun.position.set(-9, 16, 10);
+    scene.add(new THREE.HemisphereLight(0xdaf0ff, 0x3a4a2f, 1.35));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.2));
+    const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
+    sun.position.set(-14, 22, 12);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -28;
-    sun.shadow.camera.right = 28;
-    sun.shadow.camera.top = 22;
-    sun.shadow.camera.bottom = -22;
-    sun.shadow.bias = -0.0004;
-    sun.shadow.radius = 3;
+    sun.shadow.camera.left = -30;
+    sun.shadow.camera.right = 30;
+    sun.shadow.camera.top = 24;
+    sun.shadow.camera.bottom = -24;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.radius = 2.5;
     scene.add(sun);
+    const fill = new THREE.DirectionalLight(0x9ec8ff, 0.55);
+    fill.position.set(18, 10, -14);
+    scene.add(fill);
 
-    const groundGeometry = new THREE.PlaneGeometry(56, 44, 42, 33);
+    const groundGeometry = new THREE.PlaneGeometry(72, 56, 56, 44);
     const groundPosition = groundGeometry.attributes.position;
     const groundColors = new Float32Array(groundPosition.count * 3);
     const groundMottle = seededRandom(world.seed ^ 0x51ed);
@@ -411,7 +415,7 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     groundGeometry.computeVertexNormals();
     const ground = new THREE.Mesh(
       groundGeometry,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, metalness: 0 }),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.02, flatShading: false }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -428,10 +432,33 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     weatherGeometry.setAttribute('position', new THREE.BufferAttribute(weatherPositions, 3));
     weather = new THREE.Points(
       weatherGeometry,
-      new THREE.PointsMaterial({ color: 0x88bbff, size: 0.08, transparent: true, opacity: 0.7, depthWrite: false }),
+      new THREE.PointsMaterial({ color: 0x9fd0ff, size: 0.09, transparent: true, opacity: 0.75, depthWrite: false }),
     );
     weather.visible = false;
     scene.add(weather);
+
+    // Nubes suaves decorativas.
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.82, roughness: 1, metalness: 0 });
+    const cloudGroup = new THREE.Group();
+    const cloudRand = seededRandom(world.seed ^ 0xc10d);
+    for (let i = 0; i < 10; i++) {
+      const puff = new THREE.Group();
+      const baseX = (cloudRand() - 0.5) * 70;
+      const baseY = 14 + cloudRand() * 8;
+      const baseZ = (cloudRand() - 0.5) * 55;
+      const blobs = 3 + Math.floor(cloudRand() * 3);
+      for (let b = 0; b < blobs; b++) {
+        const blob = new THREE.Mesh(new THREE.SphereGeometry(1.2 + cloudRand() * 1.4, 10, 10), cloudMat);
+        blob.position.set((b - blobs / 2) * 1.4 + cloudRand() * 0.6, cloudRand() * 0.5, (cloudRand() - 0.5) * 1.2);
+        blob.scale.y = 0.55;
+        blob.castShadow = false;
+        blob.receiveShadow = false;
+        puff.add(blob);
+      }
+      puff.position.set(baseX, baseY, baseZ);
+      cloudGroup.add(puff);
+    }
+    scene.add(cloudGroup);
 
     // Manchas de terreno para dar profundidad sin texturas externas.
     const patchMaterial = new THREE.MeshStandardMaterial({ color: 0x24402c, roughness: 1, transparent: true, opacity: 0.55 });
@@ -477,19 +504,21 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
       scene.add(line);
     }
 
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3f2a, roughness: 1, flatShading: true });
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f6a3d, roughness: 0.95, flatShading: true });
-    const hutMat = new THREE.MeshStandardMaterial({ color: 0x8a6a3a, roughness: 0.9, flatShading: true });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xb04a3a, roughness: 0.9, flatShading: true });
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6a6a72, roughness: 0.96, flatShading: true });
-    const clinicMat = new THREE.MeshStandardMaterial({ color: 0xd8d8e8, roughness: 0.85, flatShading: true });
-    const schoolMat = new THREE.MeshStandardMaterial({ color: 0x6a5a9a, roughness: 0.85, flatShading: true });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6a4a31, roughness: 1, flatShading: true });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f8a4a, roughness: 0.92, flatShading: true });
+    const hutMat = new THREE.MeshStandardMaterial({ color: 0x9a7642, roughness: 0.88, flatShading: true });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xc45842, roughness: 0.82, flatShading: true });
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x7a7f88, roughness: 0.96, flatShading: true });
+    const clinicMat = new THREE.MeshStandardMaterial({ color: 0xe8edf5, roughness: 0.75, flatShading: true });
+    const schoolMat = new THREE.MeshStandardMaterial({ color: 0x7664b8, roughness: 0.8, flatShading: true });
     const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x3d8fb0,
+      color: 0x4fb3d9,
       transparent: true,
-      opacity: 0.74,
-      roughness: 0.18,
-      metalness: 0.08,
+      opacity: 0.72,
+      roughness: 0.12,
+      metalness: 0.15,
+      emissive: new THREE.Color(0x0b2a3a),
+      emissiveIntensity: 0.18,
       side: THREE.DoubleSide,
     });
     const snowMat = new THREE.MeshStandardMaterial({ color: 0xf2f6ff, roughness: 0.7, flatShading: true });
@@ -880,6 +909,10 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
       frameCount += 1;
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
+      cloudGroup.position.x = Math.sin(t * 0.015) * 2.2;
+      cloudGroup.children.forEach((puff, i) => {
+        puff.position.y += Math.sin(t * 0.2 + i) * 0.0008;
+      });
       // Streaming de decorado: lo pequeño se oculta con la distancia.
       if (t - decorTick > 0.4) {
         decorTick = t;

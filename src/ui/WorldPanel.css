@@ -1,18 +1,22 @@
 .world-panel {
-  --bg: #121222;
-  --panel: #1c1c33;
-  --border: #3a3a5c;
-  --text: #eee;
-  --muted: #a9a9c4;
+  --bg: #0f1724;
+  --panel: #172133;
+  --panel-2: #1b2940;
+  --border: #2d3f5c;
+  --text: #edf3ff;
+  --muted: #9fb0cc;
   --accent: #ffd479;
-  --radius: 8px;
-  --gap: 8px;
+  --accent-2: #7dd3a8;
+  --radius: 14px;
+  --gap: 10px;
   grid-column: 1 / -1;
-  padding: 18px;
-  background: var(--bg);
-  border: 1px solid var(--border);
+  padding: 20px;
+  background: radial-gradient(1200px 500px at 10% -10%, #243a5a66, transparent 60%),
+              linear-gradient(180deg, #101a2a 0%, #0d1522 100%);
+  border: 1px solid #2a3a55;
   border-radius: var(--radius);
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  box-shadow: 0 16px 50px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text);
@@ -47,12 +51,13 @@
 }
 .world-clock {
   flex-shrink: 0;
-  min-width: 118px;
-  padding: 10px 12px;
+  min-width: 128px;
+  padding: 12px 14px;
   text-align: right;
-  background: #1c1c33;
-  border: 1px solid #3a3a5c;
-  border-radius: 8px;
+  background: linear-gradient(180deg, #1a2740, #142033);
+  border: 1px solid #314766;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05);
 }
 .world-clock strong {
   display: block;
@@ -76,51 +81,55 @@
   margin: 14px 0 10px;
 }
 .world-navbar select {
-  padding: 6px 8px;
+  padding: 8px 10px;
   font-size: 12px;
-  background: #1c1c33;
-  color: #eee;
-  border: 1px solid #3a3a5c;
-  border-radius: 6px;
+  background: #16243a;
+  color: #edf3ff;
+  border: 1px solid #314766;
+  border-radius: 9px;
 }
 .world-navbar button {
-  padding: 6px 10px;
+  padding: 8px 12px;
   font-size: 12px;
+  border-radius: 9px;
 }
 .world-navbar button.active {
-  background: #4a4a7a;
-  border-color: #8a8ac0;
-  color: #ffd479;
+  background: linear-gradient(180deg, #3a5f86, #2d4d70);
+  border-color: #7db7ff;
+  color: #ffe7a6;
+  box-shadow: 0 0 0 1px rgba(125,183,255,.15), 0 6px 16px rgba(0,0,0,.2);
 }
 .world-menu {
   position: relative;
 }
 .world-menu summary {
   cursor: pointer;
-  padding: 6px 10px;
+  padding: 8px 12px;
   font-size: 12px;
   list-style: none;
-  border: 1px solid #3a3a5c;
-  border-radius: 6px;
-  background: #1c1c33;
-  color: #eee;
+  border: 1px solid #314766;
+  border-radius: 9px;
+  background: #16243a;
+  color: #edf3ff;
 }
 .world-menu summary::-webkit-details-marker {
   display: none;
 }
 .world-menu-panel {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 180px;
-  padding: 8px;
-  background: #1c1c33;
-  border: 1px solid #3a3a5c;
-  border-radius: 8px;
+  gap: 6px;
+  min-width: 190px;
+  padding: 10px;
+  background: rgba(20, 32, 51, 0.96);
+  border: 1px solid #35507a;
+  border-radius: 12px;
   z-index: 100;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 14px 30px rgba(0,0,0,.35);
 }
 .world-menu-panel button {
   text-align: left;
@@ -136,13 +145,14 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   margin-bottom: 12px;
-  background: #17172b;
-  border: 1px solid #2c2c4a;
-  border-radius: 7px;
+  background: rgba(20, 31, 49, 0.9);
+  border: 1px solid #2d4163;
+  border-radius: 10px;
   font-size: 12px;
-  color: #a9a9c4;
+  color: #a9bdd8;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.03);
 }
 .world-metrics strong {
   color: #eee;
@@ -239,11 +249,12 @@
 .world-3d {
   position: relative;
   min-height: 460px;
-  height: 460px;
+  height: min(72vh, 760px);
   overflow: hidden;
-  border: 1px solid #3a3a5c;
-  border-radius: 12px;
-  background: #11131f;
+  border: 1px solid #3a527a;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1a2940, #0f1724);
+  box-shadow: 0 18px 40px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.04);
   cursor: grab;
 }
 .world-3d:active {
@@ -893,3 +904,13 @@
   outline: 2px solid #ffd479;
   outline-offset: 2px;
 }
+
+/* Páginas Registro / Ayuda */
+.world-log-page { margin-top: 10px; }
+.world-log-page ul { max-height: min(70vh, 720px); overflow: auto; padding-right: 6px; }
+.world-log-page li strong { color: #ffd479; margin-right: 6px; }
+.world-help-page { margin-top: 10px; padding: 16px; background: rgba(20,31,49,.7); border: 1px solid #2d4163; border-radius: 14px; }
+.world-help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 12px; }
+.world-help-card { background: linear-gradient(180deg,#18263d,#132033); border: 1px solid #314766; border-radius: 12px; padding: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+.world-help-card h4 { margin: 0 0 8px; color: #ffd479; }
+.world-help-card p { margin: 0; color: #c9d7ea; font-size: 13px; line-height: 1.55; }

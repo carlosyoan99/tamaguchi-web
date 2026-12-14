@@ -533,6 +533,7 @@ export function WorldPanel() {
     setCine(mode === 'cine');
   };
   const [filtroEvento, setFiltroEvento] = useState<string | null>(null);
+  const [pagina, setPagina] = useState<'mundo' | 'registro' | 'ayuda'>('mundo');
 
   useEffect(() => {
     try {
@@ -734,6 +735,9 @@ export function WorldPanel() {
         <details className="world-menu">
           <summary>Más</summary>
           <div className="world-menu-panel">
+            <button type="button" onClick={() => setPagina('mundo')}>Mundo</button>
+            <button type="button" onClick={() => setPagina('registro')}>Registro</button>
+            <button type="button" onClick={() => setPagina('ayuda')}>Ayuda</button>
             <button type="button" onClick={() => setMostrarMascotas((v) => !v)}>Animales</button>
             <button type="button" onClick={() => setMostrarGrafo((v) => !v)}>Grafo</button>
             <button type="button" className={panelOpciones ? 'active' : ''} onClick={() => setPanelOpciones((v) => !v)}>Opciones</button>
@@ -808,6 +812,7 @@ export function WorldPanel() {
         </div>
       )}
 
+      {pagina === 'mundo' && (<>
       <div className="world-layout">
         <div className={`world-map-wrap ${inmersivo ? 'world-immersive' : ''}`} ref={mapWrapRef}>
           {inmersivo && (
@@ -1066,28 +1071,50 @@ export function WorldPanel() {
         )}
       </div>
 
-      <div className="world-log">
-        <h3>Diario del mundo</h3>
+      </>) }
+
+      {pagina === 'registro' && (
+      <div className="world-log world-log-page">
+        <h3>Registro del mundo</h3>
+        <p className="world-note">Historial de eventos por categoría. Usa los filtros para revisar nacimientos, muertes, social, conflictos y eventos del mundo.</p>
         <div className="world-admin-row">
-          <button type="button" onClick={() => setFiltroEvento(null)}>Todos</button>
-          {(['nacimiento', 'muerte', 'social', 'conflicto', 'mundo'] as const).map((t) => (
-            <button key={t} type="button" onClick={() => setFiltroEvento(t)}>{t}</button>
+          <button type="button" className={!filtroEvento ? 'active' : ''} onClick={() => setFiltroEvento(null)}>Todos</button>
+          {(['nacimiento', 'muerte', 'social', 'conflicto', 'mundo', 'hambriento', 'caza_fallida', 'herido'] as const).map((t) => (
+            <button key={t} type="button" className={filtroEvento===t?'active':''} onClick={() => setFiltroEvento(t)}>{t}</button>
           ))}
         </div>
         <ul aria-live="polite">
           {[...world.eventos]
             .reverse()
             .filter((e) => !filtroEvento || e.tipo === filtroEvento)
-            .slice(0, 50)
+            .slice(0, 300)
             .map((e, i) => (
-            <li key={`${e.dia}-${e.minuto}-${i}`} className={`world-event ${e.tipo}`}>
+            <li key={`${e.dia}-${e.minuto}-${i}-${e.tipo}`} className={`world-event ${e.tipo}`}>
               <span>Día {e.dia} · {formatTime(e.minuto)}</span>
-              {e.texto}
+              <strong>[{e.tipo}]</strong> {e.texto}
             </li>
           ))}
           {!world.eventos.length && <li className="world-note">Todavía no ha pasado nada.</li>}
         </ul>
       </div>
+      )}
+
+      {pagina === 'ayuda' && (
+      <div className="world-help-page">
+        <h3>Ayuda de la simulación</h3>
+        <div className="world-help-grid">
+          <section className="world-help-card"><h4>Objetivo</h4><p>Observa y administra un ecosistema autónomo. Los animales toman decisiones por utilidad + red neuronal, aprenden con recompensas y se adaptan al clima, estaciones y eventos.</p></section>
+          <section className="world-help-card"><h4>Animales y especies</h4><p>Hay 8 especies (conejo, ciervo, lobo, zorro, castor, búho, mapache, oso). Cada una tiene dieta, sociabilidad, ritmo de necesidades y roles posibles distintos. Cada individuo tiene genes y personalidad propios (variantes).</p></section>
+          <section className="world-help-card"><h4>Necesidades y salud</h4><p>Hambre, sed, sueño, seguridad, social e higiene suben con el tiempo. Si hambre/sed llegan muy alto o hay heridas/infección, la vida baja. Comer, beber, dormir, descansar y curar ayudan a recuperarse.</p></section>
+          <section className="world-help-card"><h4>Red neuronal</h4><p>Cada animal tiene un cerebro 20-24-22. Las entradas representan necesidades, entorno y contexto; las salidas sesgan la utilidad de 22 acciones. La red no reemplaza la lógica de supervivencia: la complementa.</p></section>
+          <section className="world-help-card"><h4>Aprendizaje real</h4><p>Después de actuar, el animal compara el estado antes/después y obtiene una recompensa (necesidades, vida, heridas). Esa señal ajusta pesos (TD/feedback) y actualiza memoria de aprendizaje. Con el tiempo mejora en su entorno.</p></section>
+          <section className="world-help-card"><h4>Habilidades y roles</h4><p>Habilidades: recolección, caza, construcción, medicina, social, combate, enseñanza. Roles: líder, médico, maestro, constructor, recolector, explorador, guardián, cazador, cuidador, mediador, aprendiz. Los roles influyen en comportamiento y apoyo al grupo.</p></section>
+          <section className="world-help-card"><h4>Reproducción y herencia</h4><p>Adultos compatibles pueden cortejar y reproducirse. Las crías heredan mezcla de genes/personalidad y cerebro de padres, con mutación pequeña. Así aparecen variantes y evolución entre generaciones.</p></section>
+          <section className="world-help-card"><h4>Clima, estaciones y zonas</h4><p>Primavera/verano/otoño/invierno y eventos (lluvia, sequía, frío, tormenta, etc.) cambian necesidades y riesgos. Cada zona tiene recursos y peligros distintos; los animales deben adaptarse y moverse.</p></section>
+          <section className="world-help-card"><h4>Controles</h4><p>Espacio pausa, Tab modo, M vista, F seguir, V libre, S guardar, 1/2/3 velocidad, Esc deseleccionar. Desde Administrar puedes crear, curar, alimentar, mover, mutar o forzar eventos.</p></section>
+        </div>
+      </div>
+      )}
     </section>
     </>
   );

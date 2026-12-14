@@ -372,7 +372,7 @@ export const useWorld = create<WorldStore>()((set, get) => ({
     simClockSpeed = 0;
     pendingRequest = null;
     workerBusy = false;
-    const world = createWorld(randomSeed(), 24);
+    const world = createWorld(randomSeed(), 100);
     set({
       world,
       selectedId: world.animales.find((a) => a.viva)?.id ?? null,

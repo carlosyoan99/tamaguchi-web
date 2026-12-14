@@ -3,23 +3,33 @@
 }
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
-  background: #1a1a2e;
-  color: #eee;
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(900px 500px at 15% -10%, #29456f55, transparent 60%),
+    radial-gradient(700px 400px at 90% 0%, #3a6b5a33, transparent 60%),
+    linear-gradient(180deg, #0b1220 0%, #111a2a 100%);
+  color: #edf3ff;
+  min-height: 100vh;
 }
 .app {
-  max-width: 1180px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 20px clamp(14px, 3vw, 32px);
+  padding: 24px clamp(14px, 3vw, 32px) 40px;
 }
 header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 4px 2px 2px;
 }
 h1 {
-  font-size: 1.4em;
+  font-size: 1.8em;
   margin: 0;
+  letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #f8fbff, #9fc2ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 main {
   display: grid;
@@ -154,18 +164,22 @@ main {
   margin-top: 16px;
 }
 button {
-  padding: 10px;
-  background: #3a3a5a;
-  color: #eee;
-  border: 1px solid #555;
-  border-radius: 6px;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, #243754, #1a2940);
+  color: #edf3ff;
+  border: 1px solid #3a5278;
+  border-radius: 9px;
   cursor: pointer;
+  transition: transform .08s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+  box-shadow: 0 1px 0 rgba(255,255,255,.04);
 }
 button:hover:not(:disabled) {
-  background: #4a4a7a;
+  background: linear-gradient(180deg, #2d4468, #223454);
+  border-color: #5a82b5;
 }
+button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled {
-  opacity: 0.4;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 

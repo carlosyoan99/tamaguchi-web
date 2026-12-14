@@ -337,7 +337,7 @@ export function clearWorld(): void {
   }
 }
 
-export function loadOrCreateWorld(count = 24): World {
+export function loadOrCreateWorld(count = 100): World {
   return loadWorld() ?? createWorld(randomSeed(), count);
 }
 

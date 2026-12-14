@@ -225,7 +225,7 @@ function linkInitialRelationships(world: World, rng: Rng): void {
   }
 }
 
-export function createWorld(seed: number, count = 24): World {
+export function createWorld(seed: number, count = 100): World {
   const world: World = {
     version: 2,
     seed: seed >>> 0,
@@ -233,8 +233,14 @@ export function createWorld(seed: number, count = 24): World {
     minuto: 6 * 60,
     estacion: 'primavera',
     catastrofe: null,
-    almacen: { comida: 40, materiales: 30, medicina: 10 },
-    recursosUbicacion: Object.fromEntries(LOCATION_LIST.map((l) => [l.id, { ...l.recursos }])),
+    almacen: { comida: 180, materiales: 80, medicina: 40 },
+    recursosUbicacion: Object.fromEntries(
+      LOCATION_LIST.map((l) => [l.id, {
+        comida: Math.round(l.recursos.comida * 1.8),
+        materiales: Math.round(l.recursos.materiales * 1.4),
+        medicina: Math.round(l.recursos.medicina * 1.4),
+      }]),
+    ),
     evolucionStats: [],
     animales: [],
     eventos: [],
@@ -242,7 +248,7 @@ export function createWorld(seed: number, count = 24): World {
     pausado: false,
     velocidad: 1,
     siguienteId: 1,
-    refugio: 20,
+    refugio: 25,
   };
   const rng = mulberry32(world.seed);
   const species = SPECIES_LIST.map((s) => s.id);
@@ -448,7 +454,10 @@ function foodAvailable(world: World, animal: Animal): boolean {
   const scarcity = world.reglas.escasez / 100;
   const res = world.recursosUbicacion?.[animal.ubicacion] ?? loc.recursos;
   const expected = res.comida * (1 - scarcity);
-  return expected > 25 && (animal.especie === 'conejo' || animal.especie === 'ciervo' || animal.especie === 'castor');
+  // Herbívoros pastan fácil; omnívoros también; carnívoros pueden carroñear si hay suficiente.
+  if (animal.especie === 'conejo' || animal.especie === 'ciervo' || animal.especie === 'castor') return expected > 12;
+  if (SPECIES[animal.especie].dieta === 'omnivoro') return expected > 18;
+  return expected > 35;
 }
 
 function actionDuration(action: SimActionId): number {
@@ -574,18 +583,24 @@ export function scoreActions(world: World, animal: Animal, perceptionIndex?: Spa
   const night = world.minuto >= 20 * 60 || world.minuto < 6 * 60;
   const list: Candidate[] = [];
 
+  const hungerUrgency = n.hambre > 70 ? (n.hambre - 70) * 2.2 : 0;
+  const thirstUrgency = n.sed > 70 ? (n.sed - 70) * 2.4 : 0;
+  const lifeUrgency = h.vida < 45 ? (45 - h.vida) * 1.5 : 0;
   if (foodAvailable(world, animal)) {
-    list.push(candidate(animal, 'comer', n.hambre * 1.55 + (animal.inventario.comida > 0 ? 18 : 8)));
+    list.push(candidate(animal, 'comer', n.hambre * 1.9 + (animal.inventario.comida > 0 ? 24 : 14) + hungerUrgency));
+  } else if (n.hambre > 45) {
+    // Sin comida aquí: explorar/recolectar son más atractivos.
+    list.push(candidate(animal, 'explorar', n.hambre * 0.9 + hungerUrgency * 0.8 + p.curiosidad * 0.1));
   }
-  list.push(candidate(animal, 'beber', n.sed * 1.6 + (animal.ubicacion === 'rio' ? 12 : 0)));
+  list.push(candidate(animal, 'beber', n.sed * 1.95 + (animal.ubicacion === 'rio' || animal.ubicacion === 'rio2' ? 18 : 2) + thirstUrgency));
   list.push(
     candidate(
       animal,
       'dormir',
-      n.sueno * 1.2 + h.fatiga * 0.55 + (animal.ubicacion === 'cueva' ? 10 : 0) - n.seguridad * 0.25 + (night ? 25 : 0),
+      n.sueno * 1.1 + h.fatiga * 0.45 + (animal.ubicacion === 'cueva' || animal.ubicacion === 'cueva2' ? 14 : 0) - n.seguridad * 0.15 + (night ? 28 : 0) - hungerUrgency * 0.2 - thirstUrgency * 0.2,
     ),
   );
-  list.push(candidate(animal, 'descansar', h.fatiga * 0.45 + h.heridas * 0.7 + (100 - h.vida) * 0.3));
+  list.push(candidate(animal, 'descansar', h.fatiga * 0.4 + h.heridas * 0.6 + (100 - h.vida) * 0.25 + lifeUrgency * 0.3 - hungerUrgency * 0.15));
 
   if (animal.especie !== 'lobo' && animal.especie !== 'buho') {
     list.push(
@@ -780,29 +795,37 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
   switch (action) {
     case 'comer': {
       if (consumeFood(animal)) {
-        animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 55);
-        animal.necesidades.higiene = clamp100(animal.necesidades.higiene + 2);
+        animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 65);
+        animal.necesidades.higiene = clamp100(animal.necesidades.higiene + 1);
+        animal.salud.vida = clamp100(animal.salud.vida + 1);
         remember(animal, world, { tipo: 'comida', texto: 'Comió de su reserva.', impacto: 1 });
       } else if (foodAvailable(world, animal)) {
-        animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 40);
+        const r = world.recursosUbicacion?.[animal.ubicacion];
+        if (r) r.comida = Math.max(0, r.comida - 1);
+        animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 55);
+        animal.salud.vida = clamp100(animal.salud.vida + 0.5);
       } else {
-        animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 4);
+        animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 2);
         remember(animal, world, { tipo: 'hambre', texto: 'Buscó comida y no encontró.', impacto: -2 });
       }
       break;
     }
-    case 'beber':
-      animal.necesidades.sed = clamp100(animal.necesidades.sed - 65);
+    case 'beber': {
+      const atWater = animal.ubicacion === 'rio' || animal.ubicacion === 'rio2';
+      animal.necesidades.sed = clamp100(animal.necesidades.sed - (atWater ? 80 : 55));
+      if (atWater) animal.salud.vida = clamp100(animal.salud.vida + 0.5);
       break;
+    }
     case 'dormir':
-      animal.necesidades.sueno = clamp100(animal.necesidades.sueno - 70);
-      animal.salud.fatiga = clamp100(animal.salud.fatiga - 45);
-      animal.salud.vida = clamp100(animal.salud.vida + 1);
+      animal.necesidades.sueno = clamp100(animal.necesidades.sueno - 75);
+      animal.salud.fatiga = clamp100(animal.salud.fatiga - 55);
+      animal.salud.vida = clamp100(animal.salud.vida + 2);
+      animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad - 8);
       break;
     case 'descansar':
-      animal.salud.fatiga = clamp100(animal.salud.fatiga - 30);
-      animal.salud.vida = clamp100(animal.salud.vida + 3);
-      animal.salud.dolor = clamp100(animal.salud.dolor - 5);
+      animal.salud.fatiga = clamp100(animal.salud.fatiga - 35);
+      animal.salud.vida = clamp100(animal.salud.vida + 2);
+      animal.salud.dolor = clamp100(animal.salud.dolor - 6);
       break;
     case 'recolectar': {
       const cantidad = 1 + Math.floor(s.recoleccion / 35) + (rng() < 0.25 ? 1 : 0);
