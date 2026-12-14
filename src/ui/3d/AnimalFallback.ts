@@ -63,6 +63,28 @@ export function createProceduralAnimal(animal: Animal, assets: ProceduralAssets)
   head.userData.animalId = animal.id;
   group.add(head);
 
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.16), materials.legs);
+  snout.position.set(0, 0.22, 0.47);
+  snout.castShadow = true;
+  group.add(snout);
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.6 }));
+  nose.position.set(0, 0.24, 0.56);
+  group.add(nose);
+
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3 });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), eyeMat);
+    eye.position.set(side * 0.07, 0.33, 0.47);
+    group.add(eye);
+  }
+
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 6), materials.accent);
+  tail.position.set(0, 0.08, -0.45);
+  tail.rotation.x = Math.PI / 2.4;
+  tail.castShadow = true;
+  group.add(tail);
+
   const ears: THREE.Mesh[] = [];
   for (const side of [-1, 1]) {
     const ear = new THREE.Mesh(assets.ear, materials.accent);
@@ -77,12 +99,14 @@ export function createProceduralAnimal(animal: Animal, assets: ProceduralAssets)
 
   const legs: THREE.Mesh[] = [];
   for (const side of [-1, 1]) {
-    const leg = new THREE.Mesh(assets.leg, materials.legs);
-    leg.position.set(side * 0.13, -0.19, side * 0.09);
-    leg.castShadow = true;
-    leg.userData.animalId = animal.id;
-    group.add(leg);
-    legs.push(leg);
+    for (const front of [0.18, -0.18]) {
+      const leg = new THREE.Mesh(assets.leg, materials.legs);
+      leg.position.set(side * 0.16, -0.19, front);
+      leg.castShadow = true;
+      leg.userData.animalId = animal.id;
+      group.add(leg);
+      legs.push(leg);
+    }
   }
 
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 14), materials.shadow);

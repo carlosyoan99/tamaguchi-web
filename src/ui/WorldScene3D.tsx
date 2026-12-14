@@ -472,46 +472,54 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
 
     // Manchas de terreno para dar profundidad sin texturas externas.
     const patchMaterial = new THREE.MeshStandardMaterial({ color: 0x24402c, roughness: 1, transparent: true, opacity: 0.55 });
-    for (let i = 0; i < 28; i++) {
-      const angle = i * 2.399;
-      const radius = 5 + (i % 8) * 2.2;
-      const patch = new THREE.Mesh(new THREE.CircleGeometry(1.0 + (i % 3) * 0.55, 7), patchMaterial);
+    const patchRand = seededRandom(world.seed ^ 0x50a1);
+    for (let i = 0; i < 40; i++) {
+      const px = (patchRand() - 0.5) * 62;
+      const pz = (patchRand() - 0.5) * 46;
+      const patch = new THREE.Mesh(new THREE.CircleGeometry(0.9 + patchRand() * 1.0, 7), patchMaterial);
       patch.rotation.x = -Math.PI / 2;
-      const px = Math.cos(angle) * radius;
-      const pz = Math.sin(angle) * radius;
       patch.position.set(px, terrainHeight(px, pz) + 0.01, pz);
       patch.receiveShadow = true;
       scene.add(patch);
     }
 
     const hillMaterial = new THREE.MeshStandardMaterial({ color: 0x33553a, roughness: 1, flatShading: true });
-    for (let i = 0; i < 24; i++) {
-      const angle = i * 2.399;
-      const radius = 16 + (i % 5) * 1.8;
+    const hillRand = seededRandom(world.seed ^ 0x51ed12);
+    for (let i = 0; i < 28; i++) {
+      const x = (hillRand() - 0.5) * 60;
+      const z = (hillRand() - 0.5) * 44;
       const hill = new THREE.Mesh(
-        new THREE.ConeGeometry(1.2 + (i % 3) * 0.4, 1.1 + (i % 5) * 0.28, 5),
+        new THREE.ConeGeometry(1.0 + hillRand() * 1.0, 0.8 + hillRand() * 0.9, 5),
         hillMaterial,
       );
-      hill.position.set(Math.cos(angle) * radius, 0.35, Math.sin(angle) * radius);
-      hill.rotation.y = angle;
+      hill.position.set(x, 0.35, z);
+      hill.rotation.y = hillRand() * Math.PI * 2;
       hill.castShadow = true;
       scene.add(hill);
     }
 
-    const pathMaterial = new THREE.LineBasicMaterial({ color: 0xb8b8d6, transparent: true, opacity: 0.28 });
+    // Caminos como sendero de pasto seco (sin líneas).
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0xc8b07a, roughness: 1, metalness: 0, transparent: true, opacity: 0.78 });
     for (const [a, b] of EDGES) {
       const from = LOCATION_VECTOR[a];
       const to = LOCATION_VECTOR[b];
-      const steps = Math.max(2, Math.ceil(from.distanceTo(to) * 2));
-      const points: THREE.Vector3[] = [];
+      const len = from.distanceTo(to);
+      const steps = Math.max(8, Math.ceil(len * 4));
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
-        const x = from.x + (to.x - from.x) * t;
-        const z = from.z + (to.z - from.z) * t;
-        points.push(new THREE.Vector3(x, terrainHeight(x, z) + 0.06, z));
+        const x = from.x + (to.x - from.x) * t + Math.sin(i * 1.7) * 0.18;
+        const z = from.z + (to.z - from.z) * t + Math.cos(i * 1.3) * 0.18;
+        const dot = new THREE.Mesh(new THREE.CircleGeometry(0.28 + (i % 3) * 0.05, 7), pathMat);
+        dot.rotation.x = -Math.PI / 2;
+        dot.position.set(x, terrainHeight(x, z) + 0.025, z);
+        dot.receiveShadow = true;
+        scene.add(dot);
+        if (i % 2 === 0) {
+          const blade = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 4), new THREE.MeshStandardMaterial({ color: 0xbfa86b, roughness: 1 }));
+          blade.position.set(x + 0.08, terrainHeight(x, z) + 0.11, z - 0.05);
+          scene.add(blade);
+        }
       }
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), pathMaterial);
-      scene.add(line);
     }
 
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6a4a31, roughness: 1, flatShading: true });
@@ -541,6 +549,73 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
       decor.push({ object, maxDistance });
       return object;
     };
+
+    // Valla perimetral: evita que la simulación se "salga" visualmente.
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x8b6a45, roughness: 0.95, flatShading: true });
+    const fencePostGeo = new THREE.BoxGeometry(0.18, 1.0, 0.18);
+    const fenceRailGeo = new THREE.BoxGeometry(1.6, 0.08, 0.08);
+    const fenceW = 34;
+    const fenceD = 26;
+    const addFenceSide = (x1:number,z1:number,x2:number,z2:number,count:number) => {
+      for (let i = 0; i <= count; i++) {
+        const tt = i / count;
+        const x = x1 + (x2 - x1) * tt;
+        const z = z1 + (z2 - z1) * tt;
+        const post = new THREE.Mesh(fencePostGeo, fenceMat);
+        post.position.set(x, terrainHeight(x, z) + 0.5, z);
+        post.castShadow = true;
+        post.receiveShadow = true;
+        scene.add(post);
+      }
+      for (let i = 0; i < count; i++) {
+        const tt = (i + 0.5) / count;
+        const x = x1 + (x2 - x1) * tt;
+        const z = z1 + (z2 - z1) * tt;
+        const rail = new THREE.Mesh(fenceRailGeo, fenceMat);
+        rail.position.set(x, terrainHeight(x, z) + 0.72, z);
+        rail.rotation.y = Math.atan2(z2 - z1, x2 - x1);
+        rail.castShadow = true;
+        scene.add(rail);
+        const rail2 = rail.clone();
+        rail2.position.y = terrainHeight(x, z) + 0.38;
+        scene.add(rail2);
+      }
+    };
+    addFenceSide(-fenceW, -fenceD, fenceW, -fenceD, 42);
+    addFenceSide(-fenceW, fenceD, fenceW, fenceD, 42);
+    addFenceSide(-fenceW, -fenceD, -fenceW, fenceD, 30);
+    addFenceSide(fenceW, -fenceD, fenceW, fenceD, 30);
+
+    // Detalles naturales por todo el mapa (rectangular).
+    const flowerMat = new THREE.MeshStandardMaterial({ color: 0xf2c6d8, roughness: 0.9 });
+    const flowerMat2 = new THREE.MeshStandardMaterial({ color: 0xf6e27a, roughness: 0.9 });
+    const smallRockMat = new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 1, flatShading: true });
+    const grassBladeMat = new THREE.MeshStandardMaterial({ color: 0x6fa85a, roughness: 1 });
+    const decoRand2 = seededRandom(world.seed ^ 0xdec0);
+    for (let i = 0; i < 220; i++) {
+      const x = (decoRand2() - 0.5) * 64;
+      const z = (decoRand2() - 0.5) * 48;
+      const y = terrainHeight(x, z);
+      const roll = decoRand2();
+      let obj: THREE.Mesh;
+      if (roll < 0.55) {
+        obj = new THREE.Mesh(new THREE.ConeGeometry(0.05 + decoRand2() * 0.04, 0.22 + decoRand2() * 0.25, 4), grassBladeMat);
+        obj.position.set(x, y + 0.12, z);
+      } else if (roll < 0.75) {
+        obj = new THREE.Mesh(new THREE.IcosahedronGeometry(0.08 + decoRand2() * 0.09, 0), smallRockMat);
+        obj.position.set(x, y + 0.06, z);
+      } else if (roll < 0.9) {
+        obj = new THREE.Mesh(new THREE.SphereGeometry(0.06 + decoRand2() * 0.04, 6, 6), decoRand2() > 0.5 ? flowerMat : flowerMat2);
+        obj.position.set(x, y + 0.06, z);
+      } else {
+        obj = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.18, 5), new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 1 }));
+        obj.position.set(x, y + 0.09, z);
+      }
+      obj.castShadow = roll < 0.75;
+      obj.receiveShadow = false;
+      scene.add(obj);
+      registerDecor(obj, roll < 0.55 ? 26 : 42);
+    }
 
     // Bosques: árboles alrededor de las dos locaciones de bosque.
     for (const [loc, count] of [['bosque', 14], ['bosque2', 10]] as [LocationId, number][]) {

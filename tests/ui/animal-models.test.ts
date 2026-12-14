@@ -226,7 +226,7 @@ describe('vista de animal', () => {
     const view = createAnimalView(animal, createAnimalAssets());
     expect(view.group.userData.animalId).toBe(animal.id);
     expect(view.procedural.parts.ring.visible).toBe(false);
-    expect(view.procedural.parts.legs).toHaveLength(2);
+    expect(view.procedural.parts.legs).toHaveLength(4);
     expect(view.procedural.parts.ears).toHaveLength(2);
     expect(view.model).toBeNull();
   });

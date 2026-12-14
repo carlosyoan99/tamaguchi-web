@@ -120,12 +120,11 @@ interface WorldStore {
 }
 
 const initialWorld = loadOrCreateWorld();
-const initialSelected =
-  initialWorld.animales.find((a) => a.viva)?.id ?? initialWorld.animales[0]?.id ?? null;
+const initialSelected = null as string | null;
 
 function selectedStillExists(world: World, selectedId: string | null): string | null {
   if (selectedId && world.animales.some((a) => a.id === selectedId)) return selectedId;
-  return world.animales.find((a) => a.viva)?.id ?? world.animales[0]?.id ?? null;
+  return null;
 }
 
 export const useWorld = create<WorldStore>()((set, get) => ({
@@ -375,7 +374,7 @@ export const useWorld = create<WorldStore>()((set, get) => ({
     const world = createWorld(randomSeed(), 100);
     set({
       world,
-      selectedId: world.animales.find((a) => a.viva)?.id ?? null,
+      selectedId: null,
       lastRealTs: Date.now(),
       remainderMs: 0,
       lastSaveTs: 0,
@@ -395,7 +394,7 @@ export const useWorld = create<WorldStore>()((set, get) => ({
     workerBusy = false;
     set({
       world,
-      selectedId: world.animales.find((a) => a.viva)?.id ?? null,
+      selectedId: null,
       lastRealTs: Date.now(),
       remainderMs: 0,
       worldRevision: get().worldRevision + 1,
@@ -411,7 +410,7 @@ if (typeof window !== 'undefined' && !hasLocalWorld()) {
     if (!world || hasLocalWorld()) return;
     useWorld.setState({
       world,
-      selectedId: world.animales.find((a) => a.viva)?.id ?? null,
+      selectedId: null,
       lastRealTs: Date.now(),
       remainderMs: 0,
       worldRevision: useWorld.getState().worldRevision + 1,
