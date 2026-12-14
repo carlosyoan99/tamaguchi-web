@@ -175,6 +175,14 @@ export interface DecisionRecord {
   puntuaciones: { accion: SimActionId; score: number }[];
 }
 
+export interface Fenotipo {
+  escala: number;
+  tono: number;
+  saturacion: number;
+  luminosidad: number;
+  patron: number;
+}
+
 export interface Animal {
   id: string;
   nombre: string;
@@ -207,9 +215,10 @@ export interface Animal {
   ultimaDecision: DecisionRecord | null;
   cerebro: Brain;
   aprendizaje?: BrainLearningState;
-     generacion?: number;
-   linaje?: string;
- }
+  generacion?: number;
+  linaje?: string;
+  fenotipo?: Fenotipo;
+}
 
 export interface WorldRules {
   agresividad: number;

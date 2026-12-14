@@ -425,8 +425,11 @@ function Inspector({ world, animal }: { world: World; animal: Animal | null }) {
       {inspectorTab === 'linaje' && (
         <>
           <h4>Linaje</h4>
+          <p className="world-note">Generación: <strong>{animal.generacion ?? 0}</strong> · Linaje: <strong>{animal.linaje ?? '—'}</strong></p>
+          <p className="world-note">Padres: {animal.padresIds.length ? animal.padresIds.map((id) => world.animales.find((a) => a.id === id)?.nombre ?? id).join(', ') : 'ninguno'}</p>
           <p className="world-note">Pareja: {animal.parejaId ? (world.animales.find((a) => a.id === animal.parejaId)?.nombre ?? animal.parejaId) : 'sin pareja'}</p>
           <p className="world-note">Hijos: {animal.hijosIds.length ? animal.hijosIds.map((id) => world.animales.find((a) => a.id === id)?.nombre ?? id).join(', ') : 'ninguno'}</p>
+          <p className="world-note">Fenotipo: escala {animal.fenotipo?.escala?.toFixed(2) ?? '1.00'} · tono {(animal.fenotipo?.tono ?? 0).toFixed(2)} · patrón {animal.fenotipo?.patron ?? 0}</p>
           <p className="world-note">Rol: {ROLE_LABELS[animal.rol]} · Etapa: {STAGE_LABELS[animal.stage]}</p>
         </>
       )}
@@ -1091,6 +1094,13 @@ export function WorldPanel() {
       <div className="world-log world-log-page">
         <h3>Registro del mundo</h3>
         <p className="world-note">Historial de eventos por categoría. Usa los filtros para revisar nacimientos, muertes, social, conflictos y eventos del mundo.</p>
+        {(() => {
+          const total = world.eventos.length;
+          const nac = world.eventos.filter(e=>e.tipo==='nacimiento').length;
+          const muertes = world.eventos.filter(e=>e.tipo==='muerte').length;
+          const conflictos = world.eventos.filter(e=>e.tipo==='conflicto').length;
+          return <p className="world-note"><strong>{total}</strong> eventos · <strong>{nac}</strong> nacimientos · <strong>{muertes}</strong> muertes · <strong>{conflictos}</strong> conflictos</p>;
+        })()}
         <div className="world-admin-row">
           <button type="button" className={!filtroEvento ? 'active' : ''} onClick={() => setFiltroEvento(null)}>Todos</button>
           {(['nacimiento', 'muerte', 'social', 'conflicto', 'mundo', 'hambriento', 'caza_fallida', 'herido'] as const).map((t) => (

@@ -235,6 +235,15 @@ export function deserializeWorld(raw: string): World | null {
           )
         : {};
 
+      const f = asObject(animal.fenotipo);
+      animal.fenotipo = {
+        escala: safeNum(f?.escala, 1, 0.75, 1.3),
+        tono: safeNum(f?.tono, 0, -0.15, 0.15),
+        saturacion: safeNum(f?.saturacion, 0, -0.2, 0.2),
+        luminosidad: safeNum(f?.luminosidad, 0, -0.2, 0.2),
+        patron: safeInt(f?.patron, 0, 0, 8),
+      };
+
       if (isBrainV1(animal.cerebro)) {
         animal.cerebro = migrateBrainV1ToV2(animal.cerebro);
       } else if (isBrainV2(animal.cerebro)) {

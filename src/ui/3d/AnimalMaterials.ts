@@ -27,9 +27,12 @@ function variantTint(animal: Animal): THREE.Color {
   const seed = Array.from(animal.id).reduce((a,c)=>((a*33)^c.charCodeAt(0))>>>0, 5381);
   const hsl = { h: 0, s: 0, l: 0 };
   color.getHSL(hsl);
-  hsl.h = (hsl.h + ((seed % 13) - 6) * 0.01 + 1) % 1;
-  hsl.s = Math.max(0.15, Math.min(0.9, hsl.s + ((seed % 9) - 4) * 0.02));
-  hsl.l = Math.max(0.2, Math.min(0.75, hsl.l + ((Math.floor(seed / 7) % 9) - 4) * 0.02));
+  const tono = animal.fenotipo?.tono ?? ((seed % 13) - 6) * 0.01;
+  const sat = animal.fenotipo?.saturacion ?? ((seed % 9) - 4) * 0.02;
+  const lum = animal.fenotipo?.luminosidad ?? ((Math.floor(seed / 7) % 9) - 4) * 0.02;
+  hsl.h = (hsl.h + tono + 1) % 1;
+  hsl.s = Math.max(0.15, Math.min(0.9, hsl.s + sat));
+  hsl.l = Math.max(0.2, Math.min(0.75, hsl.l + lum));
   color.setHSL(hsl.h, hsl.s, hsl.l);
   return color;
 }

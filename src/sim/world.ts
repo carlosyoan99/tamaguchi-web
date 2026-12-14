@@ -146,6 +146,29 @@ function animalName(world: World, species: SpeciesId, rng: Rng): string {
   return `${base} ${world.siguienteId}`;
 }
 
+function makeFenotipo(rng: Rng): import('./types').Fenotipo {
+  return {
+    escala: Math.max(0.85, Math.min(1.18, 0.9 + rng() * 0.2)),
+    tono: (rng() * 2 - 1) * 0.06,
+    saturacion: (rng() * 2 - 1) * 0.08,
+    luminosidad: (rng() * 2 - 1) * 0.08,
+    patron: Math.floor(rng() * 5),
+  };
+}
+
+function inheritFenotipo(a: import('./types').Fenotipo | undefined, b: import('./types').Fenotipo | undefined, rng: Rng): import('./types').Fenotipo {
+  const fa = a ?? makeFenotipo(rng);
+  const fb = b ?? makeFenotipo(rng);
+  const mix = (x: number, y: number, spread = 0.03) => (x + y) / 2 + (rng() * 2 - 1) * spread;
+  return {
+    escala: Math.max(0.82, Math.min(1.22, mix(fa.escala, fb.escala, 0.05))),
+    tono: Math.max(-0.1, Math.min(0.1, mix(fa.tono, fb.tono, 0.02))),
+    saturacion: Math.max(-0.12, Math.min(0.12, mix(fa.saturacion, fb.saturacion, 0.03))),
+    luminosidad: Math.max(-0.12, Math.min(0.12, mix(fa.luminosidad, fb.luminosidad, 0.03))),
+    patron: rng() < 0.45 ? fa.patron : rng() < 0.9 ? fb.patron : Math.floor(rng() * 5),
+  };
+}
+
 export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: Rng): Animal {
   const species = opts.especie ?? pick(rng, SPECIES_LIST).id;
   const sexo = opts.sexo ?? (rng() < 0.5 ? 'm' : 'f');
@@ -200,6 +223,7 @@ export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: 
     cerebro: createBrain(rng),
     generacion: 0,
     linaje: `${species}-${Math.floor(rng() * 1000)}`,
+    fenotipo: makeFenotipo(rng),
     aprendizaje: {
       pending: null,
       totalUpdates: 0,
@@ -1289,10 +1313,12 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
     child.genes = father ? inheritGenes(mother, father, rng) : { ...mother.genes };
     child.personalidad = father ? inheritPersonality(mother, father, rng) : { ...mother.personalidad };
     child.cerebro = father ? inheritBrain(mother.cerebro, father.cerebro, rng) : mutateBrain(mother.cerebro, rng);
+    child.fenotipo = inheritFenotipo(mother.fenotipo, father?.fenotipo, rng);
   } else {
     child.genes = { ...mother.genes };
     child.personalidad = { ...mother.personalidad };
     child.cerebro = JSON.parse(JSON.stringify(mother.cerebro));
+    child.fenotipo = mother.fenotipo ? { ...mother.fenotipo } : makeFenotipo(rng);
   }
   child.generacion = Math.max(mother.generacion ?? 0, father?.generacion ?? 0) + 1;
   const baseLinaje = mother.linaje ?? father?.linaje ?? `${mother.especie}-0`;

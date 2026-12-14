@@ -100,10 +100,10 @@ export function createAnimalView(animal: Animal, assets: ProceduralAssets): Anim
   group.userData.species = animal.especie;
   group.userData.proceduralGroup = procedural.group;
   const variantSeed = Array.from(animal.id).reduce((a,c)=>((a*33)^c.charCodeAt(0))>>>0, 5381);
-  const variantScale = 0.9 + ((variantSeed % 21) / 100); // 0.90..1.10
+  const variantScale = animal.fenotipo?.escala ?? (0.9 + ((variantSeed % 21) / 100));
   group.scale.setScalar(stageScaleOf(animal) * variantScale);
   group.userData.baseScale = group.scale.x;
-  group.userData.variant = (variantSeed % 5);
+  group.userData.variant = animal.fenotipo?.patron ?? (variantSeed % 5);
   const view: AnimalView = {
     group,
     animalId: animal.id,
