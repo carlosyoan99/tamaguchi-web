@@ -95,4 +95,5 @@ docs/       diseño, guías, versiones y changelog
 
 - [`docs/README.md`](docs/README.md) — índice de documentación.
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — historial de versiones.
-- [`docs/versions/1.2.3.md`](docs/versions/1.2.3.md) — cambios de esta versión.
+- [`docs/versions/1.3.3.md`](docs/versions/1.3.3.md) — notas de la versión actual.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — roadmap y estado por versión.

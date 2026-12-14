@@ -1,9 +1,9 @@
 # Tamaguchi Web — Documentación
 
 Tamaguchi Web es una simulación de animales que corre enteramente en el
-navegador. Cada animal tiene su propia red neuronal local (10-8-8) que sesga sus
-decisiones, y elige la acción con IA de utilidad. Tú observas y administras. No
-hay backend, no hay LLM, no hay telemetría: todo es local.
+navegador. Cada animal tiene su propia red neuronal local (20-24-22, migrada desde
+versiones anteriores) que sesga sus decisiones, y elige la acción con IA de utilidad.
+Tú observas y administras. No hay backend, no hay LLM, no hay telemetría: todo es local.
 
 ## Cómo leer esta documentación
 
@@ -22,9 +22,9 @@ hay backend, no hay LLM, no hay telemetría: todo es local.
 
 - Versión actual del código: **1.3.3** (simulación de animales con vista 3D
   Three.js, modelos GLB con respaldo procedural, animaciones básicas, LOD de tres
-  niveles, cámara orbital y de seguimiento, tick en Web Worker, IA de utilidad,
-  15 locaciones, clima y noche, menú de mascotas, guardado local, cerebro
-  20-24-22 con migración, fitness, recombinación, mutación, audio real,
+  niveles, cámaras orbital/seguimiento/libre/cine, tick en Web Worker, IA de utilidad,
+  15 locaciones, clima y noche, menú de mascotas, guardado local en localStorage + IndexedDB,
+  cerebro 20-24-22 con migración, fitness, recombinación, mutación, audio,
   historial de 300 eventos y modo pantalla completa).
 - v0.1.0: esqueleto inicial.
 - v0.1.1: correcciones de auditoría, laboratorio, hábitos y onboarding.
