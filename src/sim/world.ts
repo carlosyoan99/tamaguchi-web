@@ -163,17 +163,24 @@ export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: 
     rol: opts.rol ?? 'ninguno',
     genes: makeGenes(rng, species),
     personalidad: makePersonality(rng, species),
-    necesidades: emptyNeeds(rng),
+    necesidades: (() => {
+      const n = emptyNeeds(rng);
+      // Arranque más estable: no empiezan al borde de morir.
+      n.hambre = Math.min(n.hambre, 45 + rng() * 20);
+      n.sed = Math.min(n.sed, 40 + rng() * 20);
+      n.sueno = Math.min(n.sueno, 45 + rng() * 20);
+      return n;
+    })(),
     salud: {
-      vida: 80 + rng() * 20,
-      fatiga: rng() * 20,
+      vida: 88 + rng() * 12,
+      fatiga: rng() * 15,
       heridas: 0,
       infeccion: 0,
       dolor: 0,
       embarazoDias: 0,
     },
     habilidades: makeSkills(rng, edadDias, stage),
-    inventario: { comida: rng() < 0.5 ? 1 : 0, materiales: 0, medicina: rng() < 0.2 ? 1 : 0 },
+    inventario: { comida: 1 + (rng() < 0.5 ? 1 : 0), materiales: rng() < 0.25 ? 1 : 0, medicina: rng() < 0.25 ? 1 : 0 },
     relaciones: {},
     memoria: [],
     reputacion: 0,
@@ -252,16 +259,29 @@ export function createWorld(seed: number, count = 100): World {
   };
   const rng = mulberry32(world.seed);
   const species = SPECIES_LIST.map((s) => s.id);
+  const preferred: Record<string, LocationId[]> = {
+    conejo: ['pradera', 'pradera2', 'bosque'],
+    ciervo: ['pradera', 'bosque', 'bosque2'],
+    lobo: ['caza', 'caza2', 'bosque'],
+    zorro: ['bosque', 'pradera', 'caza2'],
+    castor: ['rio', 'rio2', 'bosque2'],
+    buho: ['bosque', 'bosque2', 'cueva'],
+    mapache: ['bosque', 'aldea', 'rio2'],
+    oso: ['bosque2', 'caza', 'cueva2'],
+  };
   for (let i = 0; i < Math.max(0, Math.floor(count)); i++) {
     const sp = species[i % species.length];
-    const animal = createAnimal(world, { especie: sp, ubicacion: LOCATION_LIST[i % LOCATION_LIST.length].id }, rng);
-    // Garantiza una población inicial con adultos y ambos sexos.
-    if (i < species.length) {
+    const pref = preferred[sp] ?? LOCATION_LIST.map((l) => l.id);
+    const ubicacion = pref[Math.floor(rng() * pref.length)] ?? LOCATION_LIST[i % LOCATION_LIST.length].id;
+    const animal = createAnimal(world, { especie: sp, ubicacion }, rng);
+    // Arranque viable: adultos jóvenes con algo de comida.
+    if (i < species.length * 2) {
       animal.edadDias = 16 + rng() * 10;
       animal.stage = stageFor(animal.edadDias, sp);
       animal.sexo = i % 2 === 0 ? 'f' : 'm';
       animal.habilidades = makeSkills(rng, animal.edadDias, animal.stage);
       animal.rol = assignRole(animal, rng);
+      animal.inventario.comida = Math.max(animal.inventario.comida, 2);
     }
     world.animales.push(animal);
   }
@@ -545,6 +565,13 @@ export function brainInputsFor(world: World, animal: Animal, perceptionIndex?: S
   const recentMemory = animal.memoria.length > 0
     ? clamp01(animal.memoria[animal.memoria.length - 1].impacto / 10 + 0.5)
     : 0.5;
+  const local = world.recursosUbicacion?.[animal.ubicacion];
+  const localFood = Math.min(1, (local?.comida ?? 0) / 100);
+  const atWater = animal.ubicacion === 'rio' || animal.ubicacion === 'rio2' ? 1 : 0;
+  const climateStress = ['lluvia', 'sequia', 'frio', 'nieve', 'ola_calor', 'ola_frio', 'tormenta', 'niebla'].includes(world.reglas.clima) || world.catastrofe ? 1 : 0;
+  const seasonStress = world.estacion === 'invierno' ? 1 : world.estacion === 'verano' ? 0.6 : 0.2;
+  const ageNorm = clamp01(animal.edadDias / Math.max(1, SPECIES[animal.especie].esperanzaDias));
+  const repro = animal.salud.embarazoDias > 0 ? 1 : (animal.parejaId ? 0.5 : 0);
   return [
     n.hambre / 100,
     n.sed / 100,
@@ -566,6 +593,14 @@ export function brainInputsFor(world: World, animal: Animal, perceptionIndex?: S
     Math.min(1, risk * 2),
     Math.min(1, perceived / 10),
     recentMemory,
+    localFood,
+    atWater,
+    climateStress,
+    seasonStress,
+    clamp01(h.infeccion / 100),
+    ageNorm,
+    repro,
+    clamp01(world.refugio / 100),
   ];
 }
 
@@ -800,22 +835,31 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
         animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 65);
         animal.necesidades.higiene = clamp100(animal.necesidades.higiene + 1);
         animal.salud.vida = clamp100(animal.salud.vida + 1);
-        remember(animal, world, { tipo: 'comida', texto: 'Comió de su reserva.', impacto: 1 });
+        remember(animal, world, { tipo: 'comida', texto: 'Comió de su reserva.', impacto: 1, ubicacion: animal.ubicacion });
       } else if (foodAvailable(world, animal)) {
         const r = world.recursosUbicacion?.[animal.ubicacion];
         if (r) r.comida = Math.max(0, r.comida - 1);
         animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 55);
         animal.salud.vida = clamp100(animal.salud.vida + 0.5);
+        remember(animal, world, { tipo: 'comida_lugar', texto: `Encontró comida en ${animal.ubicacion}.`, impacto: 2, ubicacion: animal.ubicacion });
       } else {
         animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 2);
-        remember(animal, world, { tipo: 'hambre', texto: 'Buscó comida y no encontró.', impacto: -2 });
+        remember(animal, world, { tipo: 'sin_comida', texto: `No encontró comida en ${animal.ubicacion}.`, impacto: -2, ubicacion: animal.ubicacion });
+        // Fallback: empujar a explorar/recolectar en siguiente decisión.
+        animal.accion = 'explorar';
+        animal.accionRestante = 2;
       }
       break;
     }
     case 'beber': {
       const atWater = animal.ubicacion === 'rio' || animal.ubicacion === 'rio2';
       animal.necesidades.sed = clamp100(animal.necesidades.sed - (atWater ? 80 : 55));
-      if (atWater) animal.salud.vida = clamp100(animal.salud.vida + 0.5);
+      if (atWater) {
+        animal.salud.vida = clamp100(animal.salud.vida + 0.5);
+        remember(animal, world, { tipo: 'agua_lugar', texto: `Bebió agua en ${animal.ubicacion}.`, impacto: 2, ubicacion: animal.ubicacion });
+      } else {
+        remember(animal, world, { tipo: 'agua', texto: `Bebió algo en ${animal.ubicacion}.`, impacto: 1, ubicacion: animal.ubicacion });
+      }
       break;
     }
     case 'dormir':

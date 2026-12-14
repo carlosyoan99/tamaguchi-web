@@ -1,5 +1,5 @@
 import { mulberry32, randomSeed } from './rng';
-import { createBrain, isValidBrain, isBrainV1, migrateBrainV1ToV2 } from './neural';
+import { createBrain, isValidBrain, isBrainV1, isBrainV2, migrateBrainV1ToV2, migrateBrainV2ToV3 } from './neural';
 import { clearWorldIdb, loadWorldFromIdb, saveWorldToIdb } from './idb';
 import { createWorld } from './world';
 import { LOCATIONS } from './catalog';
@@ -237,6 +237,8 @@ export function deserializeWorld(raw: string): World | null {
 
       if (isBrainV1(animal.cerebro)) {
         animal.cerebro = migrateBrainV1ToV2(animal.cerebro);
+      } else if (isBrainV2(animal.cerebro)) {
+        animal.cerebro = migrateBrainV2ToV3(animal.cerebro);
       } else if (!isValidBrain(animal.cerebro)) {
         let hash = 2166136261;
         for (let i = 0; i < animal.id.length; i++) {

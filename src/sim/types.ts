@@ -164,6 +164,7 @@ export interface Memory {
   texto: string;
   impacto: number;
   posicion?: [number, number, number];
+  ubicacion?: LocationId;
 }
 
 export interface DecisionRecord {

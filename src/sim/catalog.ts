@@ -139,7 +139,7 @@ export const SPECIES: Record<SpeciesId, SpeciesInfo> = {
     ['recolector', 'cuidador', 'explorador', 'aprendiz'],
     ["Bruma", "Saltito", "Oreja", "Trébol", "Nube", "Canela", "Pipo", "Luna", "Copo", "Menta", "Diente", "Pelusa", "Zanahoria", "Milo", "Niebla", "Olivo", "Pompon", "Rayo", "Tambor", "Vainilla", "Avellana", "Biscuit", "Chispa", "Duna", "Gofre", "Kira", "Loto", "Mora", "Nácar", "Pecas", "Quinoa", "Rizo", "Seda", "Tango", "Yuki"],
     { hambre: 0.9, sed: 1.0, sueno: 0.75 },
-    { model: '/assets/animals/conejo.glb', scale: 0.8 },
+    { model: `${import.meta.env.BASE_URL}assets/animals/conejo.glb`, scale: 0.8 },
   ),
   ciervo: species(
     'ciervo',
@@ -155,7 +155,7 @@ export const SPECIES: Record<SpeciesId, SpeciesInfo> = {
     ['explorador', 'recolector', 'guardian', 'lider', 'aprendiz'],
     ['Asta', 'Bosque', 'Cierva', 'Duende', 'Roble', 'Sombra', 'Vega', 'Alba'],
     { hambre: 0.75, sed: 0.9, sueno: 0.65 },
-    { model: '/assets/animals/ciervo.glb', scale: 1.15 },
+    { model: `${import.meta.env.BASE_URL}assets/animals/ciervo.glb`, scale: 1.15 },
   ),
   lobo: species(
     'lobo',
@@ -171,7 +171,7 @@ export const SPECIES: Record<SpeciesId, SpeciesInfo> = {
     ['cazador', 'guardian', 'lider', 'mediador', 'aprendiz'],
     ["Lobo", "Colmillo", "Niebla", "Aullido", "Sierra", "Luna", "Humo", "Gris", "Akela", "Bruma", "Cobalto", "Draco", "Eskhar", "Faro", "Garra", "Hielo", "Indra", "Juno", "Koda", "Lince", "Mistral", "Norte", "Onix", "Pardo", "Quartz", "Risco", "Sable", "Tundra", "Ulric", "Viento", "Warg", "Yermo", "Zafiro", "Ares", "Borea"],
     { hambre: 0.7, sed: 0.85, sueno: 0.6 },
-    { model: '/assets/animals/lobo.glb', scale: 1 },
+    { model: `${import.meta.env.BASE_URL}assets/animals/lobo.glb`, scale: 1 },
   ),
   zorro: species(
     'zorro',
@@ -187,7 +187,7 @@ export const SPECIES: Record<SpeciesId, SpeciesInfo> = {
     ['explorador', 'recolector', 'mediador', 'aprendiz'],
     ["Zorro", "Chispa", "Óxido", "Astucia", "Trama", "Menta", "Runa", "Ámbar", "Azafrán", "Brío", "Cobre", "Dingo", "Ember", "Fuego", "Ginger", "Huella", "Iris", "Jengibre", "Kitsu", "Llama", "Miel", "Naranja", "Orión", "Píxel", "Quirk", "Rubi", "Siena", "Tizón", "Umber", "Vulpi", "Whisky", "Xara", "Yaco", "Zorroclaro", "Maple"],
     { hambre: 0.8, sed: 0.95, sueno: 0.7 },
-    { model: '/assets/animals/zorro.glb', scale: 1 },
+    { model: `${import.meta.env.BASE_URL}assets/animals/zorro.glb`, scale: 1 },
   ),
   castor: species(
     'castor',
@@ -203,7 +203,7 @@ export const SPECIES: Record<SpeciesId, SpeciesInfo> = {
     ['constructor', 'recolector', 'cuidador', 'guardian', 'aprendiz'],
     ["Dique", "Rama", "Tronco", "Lodo", "Madera", "Presa", "Astilla", "Río", "Aliso", "Balsa", "Cedra", "Delta", "Estaca", "Flota", "Gajo", "Hidra", "Isla", "Junco", "Kappa", "Laguna", "Mangle", "Nansa", "Orilla", "Palo", "Quilla", "Remo", "Savia", "Tala", "Urraca", "Viga", "Waka", "Xilón", "Yunque", "Zarpa", "Batea"],
     { hambre: 0.8, sed: 0.9, sueno: 0.65 },
-    { model: '/assets/animals/castor.glb', scale: 1 },
+    { model: `${import.meta.env.BASE_URL}assets/animals/castor.glb`, scale: 1 },
   ),
   buho: species(
     'buho',
@@ -219,7 +219,7 @@ export const SPECIES: Record<SpeciesId, SpeciesInfo> = {
     ['medico', 'maestro', 'explorador', 'mediador', 'aprendiz'],
     ["Noche", "Pluma", "Ojo", "Silbo", "Humo", "Sabio", "Luna", "Té", "Athena", "Brisa", "Cárabo", "Dusk", "Eco", "Fénix", "Gélido", "Horus", "Ivory", "Jade", "Kumo", "Lumen", "Mochuelo", "Nyx", "Oliva", "Pío", "Quill", "Rune", "Sombra", "Topo", "Umma", "Vega", "Whisper", "Xen", "Yara", "Zénit", "Aura"],
     { hambre: 0.6, sed: 0.8, sueno: 0.55 },
-    { model: '/assets/animals/buho.glb', locomotion: 'fly', scale: 1 },
+    { model: `${import.meta.env.BASE_URL}assets/animals/buho.glb`, locomotion: 'fly', scale: 1 },
   ),
   mapache: species(
     'mapache',
@@ -235,7 +235,7 @@ export const SPECIES: Record<SpeciesId, SpeciesInfo> = {
     ['medico', 'recolector', 'mediador', 'constructor', 'aprendiz'],
     ["Mancha", "Mapa", "Bandido", "Ceniza", "Comilón", "Rayas", "Hurón", "Noche", "Anillo", "Bardo", "Chucho", "Dardo", "Enigma", "Furtivo", "Gamuza", "Hacker", "Ink", "Joker", "Kumo", "Ladrón", "Mimo", "Nudo", "Orejitas", "Pardo", "Quico", "Rascal", "Saco", "Taco", "Urbano", "Vandalo", "Waffle", "Ximo", "Yoyo", "Zorrogris", "Bigotes"],
     { hambre: 0.8, sed: 0.9, sueno: 0.7 },
-    { model: '/assets/animals/mapache.glb', scale: 1 },
+    { model: `${import.meta.env.BASE_URL}assets/animals/mapache.glb`, scale: 1 },
   ),
   oso: species(
     'oso',
@@ -251,7 +251,7 @@ export const SPECIES: Record<SpeciesId, SpeciesInfo> = {
     ['cazador', 'guardian', 'lider', 'recolector', 'aprendiz'],
     ['Pardo', 'Oso', 'Montaña', 'Miel', 'Garras', 'Bosque', 'Fuerte', 'Invierno'],
     { hambre: 0.65, sed: 0.8, sueno: 0.55 },
-    { model: '/assets/animals/oso.glb', scale: 1 },
+    { model: `${import.meta.env.BASE_URL}assets/animals/oso.glb`, scale: 1 },
   ),
 };
 

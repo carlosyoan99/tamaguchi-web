@@ -61,6 +61,17 @@ export function actionLocation(world: World, animal: Animal, action: SimActionId
   return natural;
 }
 
+function memoryBonus(animal: Animal, action: 'comer' | 'beber', id: LocationId): number {
+  let bonus = 0;
+  for (const m of animal.memoria.slice(-20)) {
+    if (m.ubicacion !== id) continue;
+    if (action === 'comer' && (m.tipo === 'comida' || m.tipo === 'comida_lugar')) bonus += m.impacto > 0 ? 10 : -12;
+    if (action === 'beber' && (m.tipo === 'agua' || m.tipo === 'agua_lugar')) bonus += m.impacto > 0 ? 12 : -12;
+    if (m.tipo === 'sin_comida' && action === 'comer') bonus -= 14;
+  }
+  return Math.max(-40, Math.min(40, bonus));
+}
+
 function actionLocationCore(world: World, animal: Animal, action: SimActionId, target: Animal | null): LocationId {
   const res = (id: LocationId) => world.recursosUbicacion?.[id] ?? LOCATIONS[id].recursos;
   const diet = SPECIES[animal.especie].dieta;
@@ -72,10 +83,10 @@ function actionLocationCore(world: World, animal: Animal, action: SimActionId, t
         const herb = diet === 'herbivoro' ? (id === 'pradera' || id === 'pradera2' || id === 'bosque' || id === 'bosque2' ? 18 : 0) : 0;
         const omni = diet === 'omnivoro' ? (id === 'bosque' || id === 'aldea' || id === 'mercado' ? 10 : 0) : 0;
         const carc = diet === 'carnivoro' ? (id === 'caza' || id === 'caza2' ? 12 : 0) : 0;
-        return r.comida + herb + omni + carc;
+        return r.comida + herb + omni + carc + memoryBonus(animal, 'comer', id);
       });
     case 'beber':
-      return bestLocation(world, animal, ['rio', 'rio2', 'pradera2', 'bosque2'] as LocationId[], (id) => (id.startsWith('rio') ? 100 : 30) + (res(id).comida * 0.1));
+      return bestLocation(world, animal, ['rio', 'rio2', 'pradera2', 'bosque2'] as LocationId[], (id) => (id.startsWith('rio') ? 100 : 30) + (res(id).comida * 0.1) + memoryBonus(animal, 'beber', id));
     case 'dormir':
       return bestLocation(world, animal, ['cueva', 'cueva2', 'aldea', 'aldea2', 'bosque'] as LocationId[], (id) => {
         const shelter = id.includes('cueva') ? 60 : id.includes('aldea') ? 45 : 20;

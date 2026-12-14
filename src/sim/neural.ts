@@ -1,9 +1,11 @@
 import type { Rng } from './rng';
 import { mulberry32 } from './rng';
 
-/** Red neuronal individual: 20 entradas, 24 ocultas y 22 salidas (una por acción). */
-export const BRAIN_INPUTS = 20;
-export const BRAIN_HIDDEN = 24;
+/** Red neuronal individual: 28 entradas, 32 ocultas y 22 salidas (una por acción). */
+export const BRAIN_INPUTS = 28;
+export const BRAIN_HIDDEN = 32;
+export const BRAIN_V2_INPUTS = 20;
+export const BRAIN_V2_HIDDEN = 24;
 export const BRAIN_OUTPUTS = [
   'comer',
   'beber',
@@ -178,23 +180,39 @@ export function isBrainV1(value: unknown): boolean {
   );
 }
 
+export function isBrainV2(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const brain = value as Brain;
+  return (
+    Array.isArray(brain.w1) &&
+    brain.w1.length === BRAIN_V2_HIDDEN &&
+    Array.isArray(brain.w1[0]) &&
+    brain.w1[0].length === BRAIN_V2_INPUTS &&
+    Array.isArray(brain.b1) &&
+    brain.b1.length === BRAIN_V2_HIDDEN &&
+    Array.isArray(brain.w2) &&
+    brain.w2.length === BRAIN_OUTPUTS.length &&
+    Array.isArray(brain.w2[0]) &&
+    brain.w2[0].length === BRAIN_V2_HIDDEN &&
+    Array.isArray(brain.b2) &&
+    brain.b2.length === BRAIN_OUTPUTS.length
+  );
+}
+
 /**
- * Migra una red 10-8-8 a la arquitectura 20-24-22 preservando los pesos
- * originales copiados a sus entradas, neuronas y salidas equivalentes.
+ * Migra una red 10-8-8 a la arquitectura actual preservando pesos equivalentes.
  */
 export function migrateBrainV1ToV2(old: unknown, rng?: Rng): Brain {
   const r = rng ?? mulberry32(0);
   const brain = createBrain(r);
   if (!isBrainV1(old)) return brain;
   const oldBrain = old as Brain;
-  // Copia las 10 entradas originales y las 8 neuronas ocultas.
   for (let h = 0; h < OLD_BRAIN_HIDDEN; h++) {
     for (let i = 0; i < OLD_BRAIN_INPUTS; i++) {
       brain.w1[h][i] = oldBrain.w1[h][i];
     }
     brain.b1[h] = oldBrain.b1[h];
   }
-  // Copia las 8 salidas originales a sus acciones equivalentes.
   for (let oi = 0; oi < OLD_BRAIN_OUTPUTS.length; oi++) {
     const action = OLD_BRAIN_OUTPUTS[oi];
     const ni = BRAIN_OUTPUTS.indexOf(action);
@@ -203,6 +221,27 @@ export function migrateBrainV1ToV2(old: unknown, rng?: Rng): Brain {
       brain.w2[ni][h] = oldBrain.w2[oi][h];
     }
     brain.b2[ni] = oldBrain.b2[oi];
+  }
+  return brain;
+}
+
+/** Migra una red 20-24-22 a 28-32-22 preservando pesos existentes. */
+export function migrateBrainV2ToV3(old: unknown, rng?: Rng): Brain {
+  const r = rng ?? mulberry32(0);
+  const brain = createBrain(r);
+  if (!isBrainV2(old)) return brain;
+  const oldBrain = old as Brain;
+  for (let h = 0; h < BRAIN_V2_HIDDEN; h++) {
+    for (let i = 0; i < BRAIN_V2_INPUTS; i++) {
+      brain.w1[h][i] = oldBrain.w1[h][i];
+    }
+    brain.b1[h] = oldBrain.b1[h];
+  }
+  for (let o = 0; o < BRAIN_OUTPUTS.length; o++) {
+    for (let h = 0; h < BRAIN_V2_HIDDEN; h++) {
+      brain.w2[o][h] = oldBrain.w2[o][h];
+    }
+    brain.b2[o] = oldBrain.b2[o];
   }
   return brain;
 }
