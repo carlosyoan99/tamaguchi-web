@@ -12,16 +12,7 @@ describe('final depth', () => {
   test('hulls/bounding-volumes Three.js: no penetraciones con objetos de escena', () => {
     const rnd = seeded(99);
     const obstacles: Obstacle[] = [...SCENE_FENCE_OBSTACLES, ...Array.from({length:40},(_,i)=>({x:-28+(i%10)*6,z:-20+Math.floor(i/10)*10,r:0.7+(i%2)*0.2}))];
-    const meshes = obstacles.map((o) => {
-      if ((o as any).kind === 'box') {
-        const b = o as any;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(b.hw*2, 2, b.hd*2));
-        m.position.set(b.x, 1, b.z); m.updateMatrixWorld(); return m;
-      }
-      const c = o as any;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(c.r, 8, 8));
-      m.position.set(c.x, c.r, c.z); m.updateMatrixWorld(); return m;
-    });
+
     const hulls = obstacles.map((o) => {
       if ((o as any).kind === 'box') {
         const b = o as any;
@@ -32,7 +23,7 @@ describe('final depth', () => {
       const c = o as any;
       return { kind: 'sphere' as const, sphere: new THREE.Sphere(new THREE.Vector3(c.x, c.r, c.z), c.r) };
     });
-    const agents = Array.from({length:60},(_,i)=> new THREE.Object3D());
+    const agents = Array.from({length:60},()=> new THREE.Object3D());
     agents.forEach((a,i)=>{ a.position.set(-18+(i%10)*3.8+rnd()*0.2,0,-14+Math.floor(i/10)*4+rnd()*0.2); });
     for (let frame=0; frame<500; frame++) {
       for (let i=0;i<agents.length;i++){

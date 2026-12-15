@@ -15,10 +15,22 @@ Auditoría y endurecimiento.
 - Límite de escaneo en observación social (rendimiento).
 - README actualizado con sistemas nuevos.
 
+### Corregido (auditoría Evo2)
+- **P3 (aprendizaje):** replay determinista de experiencias (2 muestras del buffer por actualización TD) para reutilizar memoria.
+- **P5 (escala):** benchmark v1.5 ampliado a 100/200/500/1000 animales (60 min) con presupuesto.
+
+- **Crítico:** la simulación ya no depende del foco de cámara/selección (eliminado LOD por foco en `tickWorld`; la selección no altera la evolución).
+- **Bug herencia fitness:** corregida precedencia `??` en promedio de fitness neuronal padre/madre.
+- **Clima regional:** `brainInputsFor` y regeneración de recursos usan clima por ubicación (`climateForLocation`); taiga asignada a `bosque2` y mapeo explícito de biomas.
+
 ### Añadido (evidencia de profundidad)
 - `tests/sim/scene-realism.test.ts`: colisión 3D con hulls Three.js (`Box3`/`Sphere`) usando layout/constantes reales de escena (900 frames + estabilización, 0 penetraciones).
 - C6: prueba determinista de preferencia de imitación aprendida (con líder útil) vs control sin líder en corrida semi-natural.
 - B4: prueba multi-semilla/largo plazo (12 semillas x 4 días, frío+escasez) con ventaja agregada por linaje apto a bioma.
+
+- `tests/sim/depth-final-stats.test.ts`: C6 multi-semilla no forzado (líder útil vs control sin líder, adopción/imitación agregada) y B4 10 semillas x 5 días con ventaja agregada de supervivencia/descendencia por linaje apto.
+- `tests/e2e/scene.spec.ts` (Playwright + Firefox): smoke E2E DOM/navegador real de `WorldScene3D`; valida sin penetraciones/fuera de límites tras frames reales. Hook debug `window.__tamaScene`.
+- `playwright.config.ts` + dependencia `@playwright/test` para E2E Firefox.
 
 ### Verificación
 - `npm run build` OK.

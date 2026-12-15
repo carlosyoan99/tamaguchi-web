@@ -1056,6 +1056,34 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
       obstacles.push({ x: wp.x, z: wp.z, r: cr });
     });
 
+    // Hook de depuración para smoke tests E2E (Playwright).
+    const debugApi = {
+      ready: true,
+      getPositions: () => Array.from(views.values()).map((v) => ({ x: v.group.position.x, z: v.group.position.z })),
+      getObstacleCount: () => obstacles.length,
+      getBounds: () => ({ minX: -32.6, maxX: 32.6, minZ: -24.6, maxZ: 24.6 }),
+      checkPenetrations: (radius = 0.45) => {
+        let penetraciones = 0;
+        for (const view of views.values()) {
+          const x = view.group.position.x;
+          const z = view.group.position.z;
+          for (const ob of obstacles) {
+            if ((ob as any).kind === 'box') {
+              const b = ob as any;
+              const cx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, x));
+              const cz = Math.max(b.z - b.hd, Math.min(b.z + b.hd, z));
+              if (Math.hypot(x - cx, z - cz) < radius) penetraciones++;
+            } else {
+              const c = ob as any;
+              if (Math.hypot(x - c.x, z - c.z) < c.r + radius) penetraciones++;
+            }
+          }
+        }
+        return penetraciones;
+      },
+    };
+    (window as unknown as { __tamaScene?: typeof debugApi }).__tamaScene = debugApi;
+
     const animate = () => {
       frame = requestAnimationFrame(animate);
       frameCount += 1;

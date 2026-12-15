@@ -33,3 +33,6 @@ Estado verificado localmente (2026-12-14): `npm test` pasa con **74 pruebas en 9
 - Para cambios de simulación, prioriza pruebas deterministas por semilla.
 
 - `tests/sim/scene-realism.test.ts`: evidencia de colisión 3D con hulls Three.js (Box3/Sphere) usando layout/constantes reales de escena (0 penetraciones), preferencia de imitación aprendida vs control sin líder, y selección por bioma-linaje (12 semillas x 4 días, ventaja agregada).
+
+- `tests/sim/depth-final-stats.test.ts`: C6 multi-semilla no forzado (líder útil vs control sin líder) y B4 multi-semilla/multi-generación (10 semillas x 5 días) con ventaja agregada de linaje apto a bioma.
+- `tests/e2e/scene.spec.ts` (Playwright + Firefox): smoke E2E de escena 3D real en navegador; verifica posiciones dentro de límites y 0 penetraciones tras frames reales.

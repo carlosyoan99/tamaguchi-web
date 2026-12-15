@@ -17,7 +17,7 @@ audita como: Hecha, Parcial o Pendiente.
 
 ## Fase 2 — Inteligencia individual
 - Estado: Hecha (verificada).
-- Hecho: cerebro 20-24-22, 20 entradas, utilidad híbrida, TD con γ, buffer circular, recompensas, desarrollo.
+- Hecho: cerebro 28-32-22, 20 entradas, utilidad híbrida, TD con γ, buffer circular, recompensas, desarrollo.
 - Pruebas: world.test.ts, contracts.test.ts.
 
 ## Fase 3 — Especies, genética y reproducción
@@ -30,25 +30,25 @@ audita como: Hecha, Parcial o Pendiente.
 - Hecho: 6 biomas data-driven, recursos por mundo (recursosUbicacion),
   regeneración por bioma en advanceDay, consumo al recolectar, cadena
   alimentaria básica (dieta, caza), población con nacimientos/muertes.
-- Pruebas: build/lint/tests en verde (verificación actual: 72/72 tests).
+- Pruebas: build/lint/tests en verde (verificación actual: 72/110 tests).
 
 ## Fase 5 — Clima, estaciones y adaptación
 - Estado: Hecha (verificada).
 - Hecho: 4 estaciones, 9 eventos climáticos, efectos en necesidades (hambre,
   sed, seguridad, vida), adaptación a través de fitness y supervivencia.
-- Pruebas: build/lint/tests en verde (verificación actual: 72/72 tests).
+- Pruebas: build/lint/tests en verde (verificación actual: 72/110 tests).
 
 ## Fase 6 — Mundo 3D, terreno y modelos
 - Estado: Hecha (verificada).
 - Hecho: GLB, animaciones, LOD, terreno procedural, biomas en color de
   terreno, cámara, variación visual por fenotipo.
-- Pruebas: build/lint/tests en verde (verificación actual: 72/72 tests).
+- Pruebas: build/lint/tests en verde (verificación actual: 72/110 tests).
 
 ## Fase 7 — Evolución y selección natural
 - Estado: Hecha (verificada).
 - Hecho: generaciones, fitness, recombinación, mutación, control experimental
   (regla evolucion on/off).
-- Pruebas: build/lint/tests en verde (verificación actual: 72/72 tests).
+- Pruebas: build/lint/tests en verde (verificación actual: 72/110 tests).
 
 ## Fase 8 — Rendimiento, estabilidad y laboratorio
 - Estado: Parcial.

@@ -244,15 +244,34 @@ export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: 
 }
 
 function linkInitialRelationships(world: World, rng: Rng): void {
+  // Relaciones dispersas (v1.5): misma ubicación + muestra pequeña; evita O(n^2) en memoria.
+  const byLoc = new Map<string, Animal[]>();
   for (const a of world.animales) {
-    for (const b of world.animales) {
-      if (a.id >= b.id) continue;
-      const mismaEspecie = a.especie === b.especie;
-      const familiaridad = mismaEspecie ? 10 + rng() * 25 : rng() * 8;
-      const afecto = mismaEspecie ? rng() * 12 : 0;
-      a.relaciones[b.id] = { ...defaultRelationship(), familiaridad, afecto };
-      b.relaciones[a.id] = { ...defaultRelationship(), familiaridad, afecto };
+    const arr = byLoc.get(a.ubicacion) ?? [];
+    arr.push(a);
+    byLoc.set(a.ubicacion, arr);
+  }
+  const linkPair = (a: Animal, b: Animal) => {
+    if (a.relaciones[b.id]) return;
+    const mismaEspecie = a.especie === b.especie;
+    const familiaridad = mismaEspecie ? 10 + rng() * 25 : rng() * 8;
+    const afecto = mismaEspecie ? rng() * 12 : 0;
+    a.relaciones[b.id] = { ...defaultRelationship(), familiaridad, afecto };
+    b.relaciones[a.id] = { ...defaultRelationship(), familiaridad, afecto };
+  };
+  for (const arr of byLoc.values()) {
+    for (let i = 0; i < arr.length; i++) {
+      for (let j = i + 1; j < arr.length; j++) linkPair(arr[i], arr[j]);
     }
+  }
+  // pequeña muestra cross-ubicación para no aislar totalmente
+  const all = world.animales;
+  const samples = Math.min(all.length * 2, 200);
+  for (let k = 0; k < samples; k++) {
+    const a = all[Math.floor(rng() * all.length)];
+    const b = all[Math.floor(rng() * all.length)];
+    if (!a || !b || a.id === b.id) continue;
+    if (a.especie === b.especie) linkPair(a, b);
   }
 }
 
@@ -448,7 +467,7 @@ function nearest(_world: World, animal: Animal, candidates: Animal[]): Animal | 
 
 function biomeFitness(world: World, animal: Animal): number {
   const biome = biomeForLocation(animal.ubicacion);
-  const clima = world.reglas.clima;
+  const clima = climateForLocation(world, animal.ubicacion);
   const res = animal.genes.resistencia / 100;
   const vel = animal.genes.velocidad / 100;
   const salud = animal.genes.salud / 100;
@@ -615,6 +634,10 @@ interface Candidate {
   score: number;
 }
 
+export function climateForLocation(world: World, location: LocationId): World['reglas']['clima'] {
+  return (world.climaRegional?.[location] ?? world.reglas.clima) as World['reglas']['clima'];
+}
+
 function candidate(_animal: Animal, action: SimActionId, score: number, target: Animal | null = null): Candidate {
   return { action, target, score: Math.max(0, score) };
 }
@@ -635,7 +658,8 @@ export function brainInputsFor(world: World, animal: Animal, perceptionIndex?: S
   const local = world.recursosUbicacion?.[animal.ubicacion];
   const localFood = Math.min(1, (local?.comida ?? 0) / 100);
   const atWater = animal.ubicacion === 'rio' || animal.ubicacion === 'rio2' ? 1 : 0;
-  const climateStress = ['lluvia', 'sequia', 'frio', 'nieve', 'ola_calor', 'ola_frio', 'tormenta', 'niebla'].includes(world.reglas.clima) || world.catastrofe ? 1 : 0;
+  const localClimate = climateForLocation(world, animal.ubicacion);
+  const climateStress = ['lluvia', 'sequia', 'frio', 'nieve', 'ola_calor', 'ola_frio', 'tormenta', 'niebla'].includes(localClimate) || world.catastrofe ? 1 : 0;
   const seasonStress = world.estacion === 'invierno' ? 1 : world.estacion === 'verano' ? 0.6 : 0.2;
   const ageNorm = clamp01(animal.edadDias / Math.max(1, SPECIES[animal.especie].esperanzaDias));
   const repro = animal.salud.embarazoDias > 0 ? 1 : (animal.parejaId ? 0.5 : 0);
@@ -946,7 +970,7 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     }
     case 'beber': {
       const atWater = animal.ubicacion === 'rio' || animal.ubicacion === 'rio2';
-      const drought = world.reglas.clima === 'sequia' || world.catastrofe?.tipo === 'sequia';
+      const drought = climateForLocation(world, animal.ubicacion) === 'sequia' || world.catastrofe?.tipo === 'sequia';
       const r = world.recursosUbicacion?.[animal.ubicacion] as any;
       const aguaDisponible = r ? (r.agua ?? (atWater ? 100 : 20)) : (atWater ? 100 : 20);
       if (aguaDisponible < 5) {
@@ -1098,12 +1122,13 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
           logEvent(world, 'social', `${animal.nombre} y ${target.nombre} formaron pareja.`);
           const madre = animal.sexo === 'f' ? animal : target;
           const padre = animal.sexo === 'm' ? animal : target;
-          const climaHostil = world.reglas.clima === 'sequia' || world.reglas.clima === 'frio' || world.reglas.clima === 'ola_calor' || world.catastrofe;
+          const climaLocal = climateForLocation(world, madre.ubicacion);
+          const climaHostil = climaLocal === 'sequia' || climaLocal === 'frio' || climaLocal === 'ola_calor' || world.catastrofe;
           const aptitud = (madre.genes.fertilidad + padre.genes.fertilidad + madre.genes.resistencia + madre.genes.salud) / 400;
           const chance = (0.25 + world.reglas.natalidad / 220) * aptitud * (climaHostil ? 0.75 : 1);
           if (madre.salud.embarazoDias === 0 && rng() < chance) {
             madre.salud.embarazoDias = SPECIES[madre.especie].gestacionDias;
-            remember(madre, world, { tipo: 'reproduccion', texto: `Quedó preñada en ${madre.ubicacion} (clima ${world.reglas.clima}).`, impacto: 3, ubicacion: madre.ubicacion, resultado: 'exito', que: 'reproduccion' });
+            remember(madre, world, { tipo: 'reproduccion', texto: `Quedó preñada en ${madre.ubicacion} (clima ${climateForLocation(world, madre.ubicacion)}).`, impacto: 3, ubicacion: madre.ubicacion, resultado: 'exito', que: 'reproduccion' });
             logEvent(world, 'nacimiento', `${madre.nombre} espera una cría.`);
           } else if (climaHostil) {
             remember(madre, world, { tipo: 'reproduccion', texto: `El clima/ambiente dificultó la reproducción en ${madre.ubicacion}.`, impacto: -1, ubicacion: madre.ubicacion, resultado: 'fallo', que: 'reproduccion' });
@@ -1239,7 +1264,7 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     let reward =
       ((dn + ds + dsu + dsec + dsoc) / 500) * w.necesidades + (dvida / 100) * w.vida + (dheridas / 100) * w.heridas;
     // Adaptación ambiental: sobrevivir con estabilidad en condiciones duras refuerza conducta.
-    const harsh = (world.reglas.clima !== 'templado' ? 0.15 : 0)
+    const harsh = (climateForLocation(world, animal.ubicacion) !== 'templado' ? 0.15 : 0)
       + (world.catastrofe ? 0.2 : 0)
       + (world.estacion === 'invierno' ? 0.1 : 0)
       + (world.estacion === 'verano' ? 0.05 : 0);
@@ -1260,10 +1285,25 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     if (pending.actionIndex >= 0) {
       animal.cerebro = trainBrain(animal.cerebro, pending.inputs, pending.actionIndex, target, adaptRate);
     }
-    // Buffer circular de experiencias.
+    // Buffer circular de experiencias + replay (P3): reutiliza experiencias pasadas.
     if (learning.memoria) {
       learning.memoria.push({ entradas: pending.inputs, accion: pending.actionIndex, recompensa: reward, siguiente: nextInputs });
       if (learning.memoria.length > (learning.capacidadMemoria ?? 32)) learning.memoria.shift();
+      const mem = learning.memoria;
+      if (mem.length >= 4) {
+        const replayRate = Math.max(0.005, adaptRate * 0.35);
+        // muestreo determinista (sin RNG global): 2 experiencias
+        const idxA = (world.dia * 1440 + world.minuto + animal.id.length) % mem.length;
+        const idxB = (idxA * 7 + 3) % mem.length;
+        for (const idx of [idxA, idxB]) {
+          const e = mem[idx];
+          if (!e || e.accion < 0) continue;
+          const nextOut = evaluateBrain(animal.cerebro, e.siguiente);
+          const maxN = nextOut.reduce((m, v) => Math.max(m, v), 0);
+          const t = e.recompensa + gamma * maxN;
+          animal.cerebro = trainBrain(animal.cerebro, e.entradas, e.accion, t, replayRate);
+        }
+      }
     }
     learning.totalUpdates += 1;
     learning.totalReward += reward;
@@ -1545,7 +1585,7 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
     totalReward: 0,
     averageReward: 0,
     learningRate: 0.03,
-    fitness: father ? (mother.aprendizaje?.fitness ?? 0 + (father.aprendizaje?.fitness ?? 0)) / 2 : (mother.aprendizaje?.fitness ?? 0),
+    fitness: father ? (((mother.aprendizaje?.fitness ?? 0) + (father.aprendizaje?.fitness ?? 0)) / 2) : (mother.aprendizaje?.fitness ?? 0),
     fitnessComponentes: { supervivencia: 0, alimentacion: 0, salud: 0, reproduccion: 0, social: 0 },
     lambda: father ? ((mother.aprendizaje?.lambda ?? 0.2) + (father.aprendizaje?.lambda ?? 0.2)) / 2 : (mother.aprendizaje?.lambda ?? 0.2),
     gamma: father ? ((mother.aprendizaje?.gamma ?? 0.7) + (father.aprendizaje?.gamma ?? 0.7)) / 2 : (mother.aprendizaje?.gamma ?? 0.7),
@@ -1564,7 +1604,8 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
   child.necesidades = { hambre: 10, sed: 10, sueno: 20, seguridad: 10, social: 20, higiene: 0 };
   child.habilidades = makeSkills(rng, 0, 'cria');
   // Adaptación ambiental: clima/bioma duro penaliza crías poco resistentes.
-  const climaHostil = world.reglas.clima === 'sequia' || world.reglas.clima === 'frio' || world.reglas.clima === 'ola_calor' || !!world.catastrofe;
+  const climaLocal = climateForLocation(world, mother.ubicacion);
+  const climaHostil = climaLocal === 'sequia' || climaLocal === 'frio' || climaLocal === 'ola_calor' || !!world.catastrofe;
   const biome = biomeForLocation(mother.ubicacion);
   const resistencia = child.genes.resistencia / 100;
   const aptitudAmbiente = resistencia * 0.6 + (child.genes.salud / 100) * 0.4;
@@ -1575,7 +1616,7 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
     remember(mother, world, { tipo: 'reproduccion', texto: `Su cría nació débil por el ambiente hostil en ${mother.ubicacion}.`, impacto: -2, ubicacion: mother.ubicacion, resultado: 'fallo', que: 'nacimiento' });
   }
   if ((biome.id === 'montana' || biome.id === 'taiga') && resistencia < 0.35) child.salud.vida -= 10;
-  if ((biome.id === 'sabana' || biome.id === 'pradera') && child.genes.resistencia < 35 && world.reglas.clima === 'sequia') child.necesidades.sed += 15;
+  if ((biome.id === 'sabana' || biome.id === 'pradera') && child.genes.resistencia < 35 && climateForLocation(world, mother.ubicacion) === 'sequia') child.necesidades.sed += 15;
   child.relaciones[mother.id] = { afecto: 60, confianza: 40, miedo: 0, atraccion: 0, rencor: 0, familiaridad: 100 };
   mother.relaciones[child.id] = { afecto: 60, confianza: 40, miedo: 0, atraccion: 0, rencor: 0, familiaridad: 100 };
   if (father) {
@@ -1596,12 +1637,13 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
 
 function advanceDay(world: World, rng: Rng): void {
   world.estacion = seasonFor(world.dia);
-  // Regeneración dinámica por bioma + estación + clima/catástrofe.
+  // Regeneración dinámica por bioma + estación + clima regional/catástrofe.
   for (const loc of LOCATION_LIST) {
     const biome = biomeForLocation(loc.id);
     const base = biome.regeneracion;
+    const locClimate = climateForLocation(world, loc.id);
     const seasonMul = world.estacion === 'primavera' ? 1.2 : world.estacion === 'verano' ? 0.9 : world.estacion === 'otono' ? 1.0 : 0.55;
-    const climateMul = world.reglas.clima === 'lluvia' ? 1.15 : world.reglas.clima === 'sequia' || world.reglas.clima === 'ola_calor' ? 0.45 : world.reglas.clima === 'frio' || world.reglas.clima === 'nieve' ? 0.7 : 1;
+    const climateMul = locClimate === 'lluvia' ? 1.15 : locClimate === 'sequia' || locClimate === 'ola_calor' ? 0.45 : locClimate === 'frio' || locClimate === 'nieve' ? 0.7 : 1;
     const catMul = world.catastrofe?.tipo === 'sequia' ? 0.35 : world.catastrofe?.tipo === 'incendio' ? 0.6 : world.catastrofe?.tipo === 'plaga' ? 0.75 : 1;
     const regen = base * seasonMul * climateMul * catMul;
     const r = world.recursosUbicacion[loc.id] as any;
@@ -1609,12 +1651,12 @@ function advanceDay(world: World, rng: Rng): void {
       r.comida = Math.min(120, r.comida + regen * 6);
       r.materiales = Math.min(100, r.materiales + regen * 3);
       r.medicina = Math.min(25, r.medicina + regen * 1.2);
-      const rain = world.reglas.clima === 'lluvia' ? 8 : world.reglas.clima === 'nieve' ? 3 : 0;
-      const drought = (world.reglas.clima === 'sequia' || world.reglas.clima === 'ola_calor' || world.catastrofe?.tipo === 'sequia') ? -8 : 0;
+      const rain = locClimate === 'lluvia' ? 8 : locClimate === 'nieve' ? 3 : 0;
+      const drought = (locClimate === 'sequia' || locClimate === 'ola_calor' || world.catastrofe?.tipo === 'sequia') ? -8 : 0;
       const waterBase = loc.id.startsWith('rio') ? 14 : 2;
       r.agua = Math.max(0, Math.min(140, (r.agua ?? (loc.id.startsWith('rio') ? 120 : 30)) + waterBase * (0.5 + regen) + rain + drought));
       const vegBase = (loc.id.startsWith('pradera') || loc.id.startsWith('bosque')) ? 6 : 1;
-      r.vegetacion = Math.max(0, Math.min(140, (r.vegetacion ?? 40) + vegBase * regen + (world.reglas.clima === 'lluvia' ? 4 : 0) + (drought ? -5 : 0)));
+      r.vegetacion = Math.max(0, Math.min(140, (r.vegetacion ?? 40) + vegBase * regen + (locClimate === 'lluvia' ? 4 : 0) + (drought ? -5 : 0)));
     }
   }
   // Presión de consumo por población (fuerza migración cuando se agota).
@@ -1709,19 +1751,19 @@ function advanceDay(world: World, rng: Rng): void {
       if (grupo.length < 5) continue;
       const avgFuerza = grupo.reduce((s, a) => s + a.genes.fuerza, 0) / grupo.length;
       if (Math.abs(avgFuerza - globalFuerza) > 25) {
-        logEvent(world, 'mundo', `Especiación incipiente en ${loc.id}: fuerza media ${avgFuerza.toFixed(1)}.`);
+        logEvent(world, 'mundo', `Divergencia morfológica incipiente en ${loc.id}: fuerza media ${avgFuerza.toFixed(1)} (no implica especiación biológica).`);
         break;
       }
     }
   }
 }
 
-export function tickWorld(world: World, minutes: number, foco?: LocationId): TickSummary {
+export function tickWorld(world: World, minutes: number, _foco?: LocationId): TickSummary {
   const total = Math.min(MAX_WORLD_MINUTES_PER_TICK, Math.max(0, Math.floor(minutes)));
   const summary: TickSummary = { minutos: 0, nacimientos: 0, muertes: 0, acciones: {} };
   if (world.pausado) return summary;
   world.estacion = seasonFor(world.dia);
-  const lod = world.animales.length > 50 && foco !== undefined;
+  // Nota: la simulación no depende del foco de cámara/selección (bug crítico auditado).
 
   for (let i = 0; i < total; i++) {
     world.minuto += 1;
@@ -1752,13 +1794,24 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
           if (!a.viva && a.causaMuerte) causas[a.causaMuerte] = (causas[a.causaMuerte] ?? 0) + 1;
         }
         const deathsTotal = Object.values(causas).reduce((s,n)=>s+n,0);
-        const porBioma: Record<string, number> = {};
+        const porBiomaVivos: Record<string, number> = {};
+        const porBiomaTotal: Record<string, number> = {};
         const linajeCuenta: Record<string, number> = {};
-        for (const a of vivos) {
+        for (const a of world.animales) {
           const b = biomeForLocation(a.ubicacion).id;
-          porBioma[b] = (porBioma[b] ?? 0) + 1;
+          porBiomaTotal[b] = (porBiomaTotal[b] ?? 0) + 1;
+          if (a.viva) porBiomaVivos[b] = (porBiomaVivos[b] ?? 0) + 1;
+        }
+        for (const a of vivos) {
           const lin = a.linaje ?? a.especie;
           linajeCuenta[lin] = (linajeCuenta[lin] ?? 0) + 1;
+        }
+        // Tasa de supervivencia por bioma (% vivos/total). Métrica descriptiva, no causalidad.
+        const porBioma: Record<string, number> = {};
+        for (const b of Object.keys(porBiomaTotal)) {
+          const total = porBiomaTotal[b] ?? 0;
+          const alive = porBiomaVivos[b] ?? 0;
+          porBioma[b] = total > 0 ? Math.round((alive / total) * 100) : 0;
         }
         const linajeTop = Object.entries(linajeCuenta).sort((a,b)=>b[1]-a[1])[0]?.[0];
         world.evolucionStats = [...(world.evolucionStats ?? []).slice(-59), {
@@ -1793,9 +1846,7 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
         logEvent(world, 'muerte', `${animal.nombre} murió (${causa}).`);
         continue;
       }
-      // LOD: con poblaciones grandes, los animales lejos del foco se
-      // actualizan un tercio de las veces y solo con necesidades y acciones.
-      if (lod && animal.ubicacion !== foco && absoluteMinute % 3 !== 0) continue;
+
       simulateAnimal(world, animal, rng, perceptionIndex);
     }
     // Limpieza de muertos recientes.

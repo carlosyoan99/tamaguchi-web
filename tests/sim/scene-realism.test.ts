@@ -25,7 +25,7 @@ describe('realismo de escena / evidencia profunda', () => {
       const c = o as any;
       return { kind: 'sphere' as const, sphere: new THREE.Sphere(new THREE.Vector3(c.x, c.r, c.z), c.r) };
     });
-    const agents = Array.from({ length: 100 }, (_, i) => new THREE.Object3D());
+    const agents = Array.from({ length: 100 }, () => new THREE.Object3D());
     agents.forEach((a, i) => { a.position.set(-20 + (i % 10) * 4 + rnd() * 0.2, 0, -16 + Math.floor(i / 10) * 3.5 + rnd() * 0.2); });
 
     for (let frame = 0; frame < 900; frame++) {

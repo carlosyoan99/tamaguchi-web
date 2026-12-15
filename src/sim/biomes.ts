@@ -91,14 +91,20 @@ export const BIOMES: Record<BiomeId, BiomeDefinition> = {
 
 export const LOCATION_BIOME: Partial<Record<LocationId, BiomeId>> = {
   bosque: 'bosque-templado',
-  bosque2: 'bosque-templado',
+  bosque2: 'taiga',
   pradera: 'pradera',
+  pradera2: 'pradera',
   caza: 'sabana',
   caza2: 'sabana',
   rio: 'humedal',
   rio2: 'humedal',
   cueva: 'montana',
   cueva2: 'montana',
+  aldea: 'pradera',
+  aldea2: 'pradera',
+  clinica: 'pradera',
+  escuela: 'pradera',
+  mercado: 'pradera',
 };
 
 export function biomeForLocation(id: LocationId): BiomeDefinition {
