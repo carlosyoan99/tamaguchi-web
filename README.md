@@ -3,7 +3,7 @@
 Simulación local de animales en 3D. No hay backend, LLM ni telemetría. Tú eres
 administrador y observador: los animales deciden solos con IA de utilidad.
 
-Estado actual: **v1.3.3** (línea Mundo 3D).
+Estado actual: **v1.4.0** (línea Mundo 3D).
 
 ## Qué incluye
 
@@ -95,5 +95,5 @@ docs/       diseño, guías, versiones y changelog
 
 - [`docs/README.md`](docs/README.md) — índice de documentación.
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — historial de versiones.
-- [`docs/versions/1.3.3.md`](docs/versions/1.3.3.md) — notas de la versión actual.
+- [`docs/versions/1.4.0.md`](docs/versions/1.4.0.md) — notas de la versión actual.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — roadmap y estado por versión.

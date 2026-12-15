@@ -2,6 +2,30 @@
 
 Formato basado en Keep a Changelog. Versionado SemVer con pre-releases `0.x.y`.
 
+## [1.4.0] — 2026-06-10
+
+Supervivencia, adaptación y evolución visible (fases A-C completas funcionales).
+
+### Añadido
+
+- Memoria episódica explícita (qué/dónde/resultado/minuto) con retención por relevancia.
+- Recursos dinámicos por zona: agua y vegetación además de comida/materiales/medicina.
+- Planificación de supervivencia (agua > comida > refugio/descanso > salud), rutas e interrupción/replanificación.
+- Adaptación ambiental por rasgos y clima/bioma (necesidades, reproducción y crías).
+- Señales locales de comida/peligro y aprendizaje por observación de individuos exitosos.
+- Registro con tendencia evolutiva, causas acumuladas y supervivencia por especie/zona.
+- Colisión runtime de animales contra objetos/props y mejor separación.
+
+### Cambiado
+
+- Montañas como telón de fondo rectangular más cercano, fuera del área jugable.
+- Saneo/migración de guardados para recursos `agua/vegetacion`.
+
+### Verificación
+
+- `npm run build` OK.
+- `npm test` OK (9 archivos, 74 tests).
+
 ## [1.3.4] — 2026-12-13
 
 Historial completo, audio real, UI compacta y mejoras de diseño, SEO, seguridad y
