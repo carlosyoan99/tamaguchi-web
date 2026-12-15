@@ -1351,7 +1351,14 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
   const social = socialLearningTarget(world, animal);
   const canFollow = social && (forced ? (forced.action === 'beber' || forced.action === 'comer' || forced.action === 'recolectar') : true);
   if (canFollow && rng() < 0.6) {
-    const action: SimActionId = social.imitateAction ?? (social.kind === 'agua' ? 'beber' : 'comer');
+    const suggested = social.imitateAction ?? (social.kind === 'agua' ? 'beber' : 'comer');
+    // Política aprendida: preferir acción imitada con más éxito previo.
+    const im = animal.aprendizaje?.imitacion ?? {};
+    const learned = (Object.entries(im) as Array<[SimActionId, number]>).sort((a,b)=>b[1]-a[1])[0];
+    const action: SimActionId = (learned && learned[1] >= 2 && (learned[0] === 'comer' || learned[0] === 'beber' || learned[0] === 'recolectar' || learned[0] === 'cazar')) ? learned[0] : suggested;
+    if (animal.aprendizaje) {
+      animal.aprendizaje.imitacion = { ...(animal.aprendizaje.imitacion ?? {}), [action]: ((animal.aprendizaje.imitacion ?? {})[action] ?? 0) + 1 };
+    }
     if (social.id) {
       updateRel(animal, world.animales.find((x) => x.id === social.id) ?? animal, { confianza: 1, familiaridad: 1, afecto: 0.5 });
     }
@@ -1551,6 +1558,7 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
       : { ...(mother.aprendizaje?.rewardWeights ?? { necesidades: 1, vida: 1, heridas: 1 }) },
     capacidadMemoria: 32,
     memoria: [],
+    imitacion: {},
   };
   child.salud.vida = 100;
   child.necesidades = { hambre: 10, sed: 10, sueno: 20, seguridad: 10, social: 20, higiene: 0 };

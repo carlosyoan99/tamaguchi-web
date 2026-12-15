@@ -61,3 +61,31 @@ export function resolveCollisions2D(
   }
   return { x, z };
 }
+
+export function resolveSceneStep(
+  pos: { x: number; z: number },
+  others: Array<{ x: number; z: number }>,
+  obstacles: Obstacle[],
+): { x: number; z: number } {
+  let x = pos.x;
+  let z = pos.z;
+  for (let iter = 0; iter < 2; iter++) {
+    for (const other of others) {
+      const ox = x - other.x;
+      const oz = z - other.z;
+      const dd = Math.hypot(ox, oz);
+      const minD = 0.8;
+      if (dd > 0.001 && dd < minD) {
+        const push = (minD - dd) * 0.32;
+        x += (ox / dd) * push;
+        z += (oz / dd) * push;
+      } else if (dd <= 0.001) {
+        x += 0.03;
+      }
+    }
+    const solved = resolveCollisions2D({ x, z }, obstacles, 0.5, { minX: -32.6, maxX: 32.6, minZ: -24.6, maxZ: 24.6 }, 2);
+    x = solved.x;
+    z = solved.z;
+  }
+  return { x, z };
+}

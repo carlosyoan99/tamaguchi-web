@@ -23,6 +23,8 @@ export interface BrainLearningState {
   rewardWeights: { necesidades: number; vida: number; heridas: number };
   capacidadMemoria: number;
   memoria: { entradas: number[]; accion: number; recompensa: number; siguiente: number[] }[];
+  /** Política de imitación aprendida (C6): conteo de éxito por acción observada. */
+  imitacion?: Partial<Record<SimActionId, number>>;
 }
 
 export type SpeciesId =

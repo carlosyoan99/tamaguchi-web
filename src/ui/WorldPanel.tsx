@@ -20,7 +20,7 @@ const WorldScene3D = lazy(() =>
 );
 import type { Animal, CatastropheType, LocationId, SpeciesId, World } from '../sim/types';
 import { SocialGraph } from './SocialGraph';
-import { playSpeciesSound } from './worldSound';
+import { playSpeciesSound, playEventSound, playUiSound, setAudioMuted, setAudioVolume, getAudioVolume } from './worldSound';
 import './WorldPanel.css';
 
 const BRAIN_LABELS: Record<(typeof BRAIN_OUTPUTS)[number], string> = {
@@ -522,11 +522,21 @@ export function WorldPanel() {
   const [nuevoSexo, setNuevoSexo] = useState<'m' | 'f'>('f');
   const [nuevoNombre, setNuevoNombre] = useState('');
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const applySpeed = (speed: number) => {
+    setSpeed(speed);
+    if (speed >= 10) {
+      setVista('2d');
+      setMensaje('Velocidad alta: vista 2D activada para ahorrar recursos.');
+      window.setTimeout(() => setMensaje(null), 2500);
+    }
+  };
   const [vista, setVista] = useState<'3d' | '2d'>('3d');
   const [seguirCamara, setSeguirCamara] = useState(() => readUiSettings().seguirCamara);
   const [altoContraste, setAltoContraste] = useState(() => readUiSettings().altoContraste);
   const [reducirMovimiento, setReducirMovimiento] = useState(() => readUiSettings().reducirMovimiento);
   const [sonido, setSonido] = useState(() => readUiSettings().sonido);
+  const [volumen, setVolumen] = useState(getAudioVolume());
+  const lastEventCountRef = useRef(0);
   const [cine, setCine] = useState(false);
   const [libre, setLibre] = useState(false);
   const mapWrapRef = useRef<HTMLDivElement>(null);
@@ -566,11 +576,25 @@ export function WorldPanel() {
     return () => clearInterval(id);
   }, [tick]);
 
+  useEffect(() => { setAudioMuted(!sonido); setAudioVolume(volumen); }, [sonido, volumen]);
+
+  useEffect(() => {
+    const prev = lastEventCountRef.current;
+    const now = world.eventos.length;
+    if (now > prev) {
+      const last = world.eventos[world.eventos.length - 1];
+      if (last && sonido) playEventSound(last.tipo);
+      lastEventCountRef.current = now;
+    } else if (prev === 0) {
+      lastEventCountRef.current = now;
+    }
+  }, [world.eventos.length, sonido]);
+
   useEffect(() => {
     if (!selectedId || !sonido) return;
     const animal = world.animales.find((a) => a.id === selectedId);
     if (animal) playSpeciesSound(animal.especie, 0.75);
-  }, [selectedId]);
+  }, [selectedId, sonido]);
 
   useEffect(() => () => saveNow(), [saveNow]);
 
@@ -633,7 +657,7 @@ export function WorldPanel() {
       } else if (e.key.toLowerCase() === 's') {
         saveNow();
       } else if (e.key === '1' || e.key === '2' || e.key === '3') {
-        setSpeed([1, 10, 60][Number(e.key) - 1]);
+        applySpeed([1, 10, 60][Number(e.key) - 1]);
       } else if (e.key === 'Escape') {
         if (inmersivo) alternarPantallaCompleta();
         else select(null);
@@ -711,12 +735,13 @@ export function WorldPanel() {
             key={m}
             type="button"
             className={modo === m ? 'active' : ''}
+            title={m === 'observar' ? 'Ver la simulación sin paneles de edición' : m === 'inspeccionar' ? 'Ver detalles del animal/ubicación seleccionados' : 'Crear, curar, mover y controlar el mundo'}
             onClick={() => setModo(m)}
           >
             {m}
           </button>
         ))}
-        <small className="world-note">Tab modo · M vista · F seguir · V libre · S guardar · 1/2/3 velocidad · Mayús+F pantalla completa · Esc deseleccionar</small>
+        <small className="world-note">Observar=ver · Inspeccionar=detalles · Administrar=control total. Atajos: Tab modo · M vista · F seguir · V libre · S guardar · 1/2/3 velocidad · Esc deseleccionar</small>
       </div>
 
       <nav className="world-navbar" aria-label="Controles de simulación">
@@ -733,14 +758,20 @@ export function WorldPanel() {
           <option value="libre">Libre</option>
           <option value="cine">Cine</option>
         </select>
-        <select value={world.velocidad} onChange={(e) => setSpeed(Number(e.target.value))} aria-label="Velocidad">
+        <select value={world.velocidad} onChange={(e) => applySpeed(Number(e.target.value))} aria-label="Velocidad">
           <option value={1}>x1</option>
           <option value={10}>x10</option>
           <option value={60}>x60</option>
         </select>
-        <button type="button" className={sonido ? 'active' : ''} onClick={() => setSonido((v) => !v)}>
+        <button type="button" className={sonido ? 'active' : ''} onClick={() => { setSonido((v) => !v); playUiSound('toggle'); }}>
           Sonido {sonido ? 'on' : 'off'}
         </button>
+        {sonido && (
+          <label className="world-note" style={{display:'inline-flex',alignItems:'center',gap:6}}>
+            Vol
+            <input type="range" min={0} max={1} step={0.05} value={volumen} onChange={(e)=>setVolumen(Number(e.target.value))} aria-label="Volumen" />
+          </label>
+        )}
         <button type="button" className={inmersivo ? 'active' : ''} onClick={alternarPantallaCompleta}>
           {inmersivo ? 'Salir' : 'Pantalla completa'}
         </button>
@@ -854,7 +885,7 @@ export function WorldPanel() {
                   key={speed}
                   type="button"
                   className={world.velocidad === speed ? 'active' : ''}
-                  onClick={() => setSpeed(speed)}
+                  onClick={() => applySpeed(speed)}
                 >
                   x{speed}
                 </button>
