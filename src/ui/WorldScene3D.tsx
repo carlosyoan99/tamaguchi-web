@@ -293,6 +293,7 @@ function addMountain(
   radius: number,
   rockMat: THREE.Material,
   snowMat: THREE.Material,
+  obstacles?: Array<{x:number;z:number;r:number}>,
 ): void {
   const baseY = terrainHeight(x, z);
   const rock = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 7), rockMat);
@@ -305,6 +306,7 @@ function addMountain(
   cap.position.set(x, baseY + height * 0.86, z);
   cap.castShadow = true;
   scene.add(cap);
+  obstacles?.push({ x, z, r: radius * 0.9 });
 }
 
 export function WorldScene3D({ world, selectedId, selectedLocation, followId, soundEnabled = true, cine = false, libre = false, onSelect, onSelectLocation, onFps, onStats }: Props) {
@@ -755,13 +757,13 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
         registerDecor(reed, 30);
       }
     }
-    // Montañas lejanas en perímetro rectangular (fuera del área jugable).
+    // Montañas lejanas como telón de fondo rectangular (fuera del área jugable).
     const mountainRand = seededRandom(world.seed ^ 0x77dd);
     const mountainSpots: Array<[number, number]> = [];
-    for (let i = 0; i < 10; i++) mountainSpots.push([-38 + i * 8.5, -31 - mountainRand() * 3]);
-    for (let i = 0; i < 10; i++) mountainSpots.push([-38 + i * 8.5,  31 + mountainRand() * 3]);
-    for (let i = 0; i < 6; i++) mountainSpots.push([-40 - mountainRand() * 3, -24 + i * 10]);
-    for (let i = 0; i < 6; i++) mountainSpots.push([ 40 + mountainRand() * 3, -24 + i * 10]);
+    for (let i = 0; i < 10; i++) mountainSpots.push([-36 + i * 8.0, -28.5 - mountainRand() * 2.2]);
+    for (let i = 0; i < 10; i++) mountainSpots.push([-36 + i * 8.0,  28.5 + mountainRand() * 2.2]);
+    for (let i = 0; i < 6; i++) mountainSpots.push([-37.5 - mountainRand() * 2.2, -22 + i * 9]);
+    for (let i = 0; i < 6; i++) mountainSpots.push([ 37.5 + mountainRand() * 2.2, -22 + i * 9]);
     for (const [mx, mz] of mountainSpots) {
       addMountain(
         scene,
@@ -823,6 +825,7 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
 
     const animalsGroup = new THREE.Group();
     scene.add(animalsGroup);
+    const obstacles: Array<{x:number;z:number;r:number}> = [];
     // Instancing para animales lejanos: un mesh por especie.
     const farGeometry = new THREE.SphereGeometry(0.22, 6, 6);
     const instancedBySpecies = new Map<SpeciesId, THREE.InstancedMesh>();
@@ -1023,6 +1026,35 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     let frameCount = 0;
     let fpsStart = performance.now();
     let lastFps = 60;
+    // Colisionadores de objetos estáticos (árboles, rocas, construcciones, postes).
+    scene.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh;
+      if (mesh === ground || animalsGroup.children.includes(mesh)) return;
+      if (mesh.parent === animalsGroup || animalsGroup.children.some((c)=>c===mesh.parent || c===mesh.parent?.parent)) return;
+      const geo: any = (mesh.geometry as any);
+      const type = geo?.type as string | undefined;
+      if (!type) return;
+      // Evitar terreno/caminos/nubes/césped plano
+      if (type === 'PlaneGeometry' || type === 'RingGeometry' || type === 'CircleGeometry') return;
+      if (type === 'SphereGeometry') {
+        // nubes grandes lejos/arriba: ignorar
+        const wp = new THREE.Vector3(); mesh.getWorldPosition(wp);
+        if (wp.y > 8 || (geo.parameters?.radius ?? 0) > 2.5) return;
+      }
+      const wp = new THREE.Vector3(); mesh.getWorldPosition(wp);
+      if (Math.abs(wp.x) > 45 || Math.abs(wp.z) > 38) return;
+      // filtrar suelo y decor plano
+      const r = (geo.boundingSphere?.radius ?? (geo.computeBoundingSphere(), geo.boundingSphere?.radius) ?? 0);
+      if (r < 0.15 || r > 4.5) return;
+      if (wp.y > 6) return;
+      // no añadir la base de localización grande ni aros
+      if (type === 'CylinderGeometry' && (geo.parameters?.radiusTop ?? 0) > 1.2) return;
+      // radio de colisión reducido
+      const cr = Math.max(0.25, Math.min(1.6, r * 0.55));
+      obstacles.push({ x: wp.x, z: wp.z, r: cr });
+    });
+
     const animate = () => {
       frame = requestAnimationFrame(animate);
       frameCount += 1;
@@ -1083,16 +1115,34 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
           const ox = group.position.x - other.group.position.x;
           const oz = group.position.z - other.group.position.z;
           const dd = Math.hypot(ox, oz);
-          const minD = 0.62;
+          const minD = 0.72;
           if (dd > 0.001 && dd < minD) {
-            const push = (minD - dd) * 0.25;
+            const push = (minD - dd) * 0.35;
             group.position.x += (ox / dd) * push;
             group.position.z += (oz / dd) * push;
+          } else if (dd <= 0.001) {
+            group.position.x += 0.05;
+          }
+        }
+        // Colisión con objetos/props (árboles, rocas, construcciones).
+        for (const ob of obstacles) {
+          const ox = group.position.x - ob.x;
+          const oz = group.position.z - ob.z;
+          const dd = Math.hypot(ox, oz);
+          const minD = ob.r + 0.45;
+          if (dd < minD) {
+            if (dd > 0.001) {
+              const push = (minD - dd);
+              group.position.x += (ox / dd) * push;
+              group.position.z += (oz / dd) * push;
+            } else {
+              group.position.x += minD;
+            }
           }
         }
         // Límite de valla visual.
-        group.position.x = Math.max(-33.2, Math.min(33.2, group.position.x));
-        group.position.z = Math.max(-25.2, Math.min(25.2, group.position.z));
+        group.position.x = Math.max(-33.0, Math.min(33.0, group.position.x));
+        group.position.z = Math.max(-25.0, Math.min(25.0, group.position.z));
         const bob = moving ? Math.abs(Math.sin(t * 9 + hash(id) * 6)) * 0.085 : Math.sin(t * 1.4 + hash(id) * 6) * 0.022;
         group.position.y = terrainHeight(group.position.x, group.position.z) + 0.32 + bob;
         // LOD por distancia 3D. Seleccionados y seguidos siempre en LOD 0.

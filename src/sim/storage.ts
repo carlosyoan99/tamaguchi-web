@@ -82,7 +82,11 @@ export function deserializeWorld(raw: string): World | null {
     const parsed = JSON.parse(raw) as Partial<World>;
     if (!parsed || (parsed.version !== 1 && parsed.version !== 2) || !Array.isArray(parsed.animales)) return null;
 
-    const defaultResources = Object.fromEntries(Object.values(LOCATIONS).map((l) => [l.id, { ...l.recursos }])) as World['recursosUbicacion'];
+    const defaultResources = Object.fromEntries(Object.values(LOCATIONS).map((l) => [l.id, {
+      ...l.recursos,
+      agua: l.id.startsWith('rio') ? 120 : (l.id.startsWith('bosque') || l.id.startsWith('pradera') ? 45 : 25),
+      vegetacion: (l.id.startsWith('pradera') || l.id.startsWith('bosque')) ? 100 : (l.id.startsWith('caza') ? 40 : 20),
+    }])) as World['recursosUbicacion'];
     const parsedResources = asObject(parsed.recursosUbicacion);
     const recursosUbicacion = { ...defaultResources };
     if (parsedResources) {
@@ -90,11 +94,14 @@ export function deserializeWorld(raw: string): World | null {
         if (!isLocationId(id)) continue;
         const r = asObject(value);
         if (!r) continue;
+        const def = defaultResources[id] as any;
         recursosUbicacion[id] = {
-          comida: safeNum(r.comida, defaultResources[id].comida, 0, 9999),
-          materiales: safeNum(r.materiales, defaultResources[id].materiales, 0, 9999),
-          medicina: safeNum(r.medicina, defaultResources[id].medicina, 0, 9999),
-        };
+          comida: safeNum(r.comida, def.comida, 0, 9999),
+          materiales: safeNum(r.materiales, def.materiales, 0, 9999),
+          medicina: safeNum(r.medicina, def.medicina, 0, 9999),
+          agua: safeNum((r as any).agua, def.agua ?? 30, 0, 9999),
+          vegetacion: safeNum((r as any).vegetacion, def.vegetacion ?? 30, 0, 9999),
+        } as any;
       }
     }
 

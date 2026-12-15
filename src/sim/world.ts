@@ -270,6 +270,8 @@ export function createWorld(seed: number, count = 100): World {
         comida: Math.round(l.recursos.comida * 1.8),
         materiales: Math.round(l.recursos.materiales * 1.4),
         medicina: Math.round(l.recursos.medicina * 1.4),
+        agua: l.id.startsWith('rio') ? 120 : (l.id.startsWith('bosque') || l.id.startsWith('pradera') ? 45 : 25),
+        vegetacion: (l.id.startsWith('pradera') || l.id.startsWith('bosque')) ? 100 : (l.id.startsWith('caza') ? 40 : 20),
       }]),
     ),
     evolucionStats: [],
@@ -334,8 +336,25 @@ function updateRel(a: Animal, b: Animal, delta: Partial<Relationship>): void {
 
 export function remember(animal: Animal, world: World, memory: Omit<Memory, 'dia'>): void {
   const pos = animalPosition3D(animal);
-  animal.memoria.push({ dia: world.dia, ...memory, posicion: [pos.x, pos.y, pos.z] });
-  if (animal.memoria.length > MAX_MEMORY) animal.memoria.splice(0, animal.memoria.length - MAX_MEMORY);
+  const resultado = memory.resultado ?? (memory.impacto > 0 ? 'exito' : memory.impacto < 0 ? 'fallo' : 'neutral');
+  const donde = memory.donde ?? memory.ubicacion ?? animal.ubicacion;
+  const que = memory.que ?? memory.tipo;
+  animal.memoria.push({
+    dia: world.dia,
+    minuto: world.minuto,
+    ...memory,
+    resultado,
+    donde,
+    que,
+    ubicacion: memory.ubicacion ?? donde,
+    posicion: [pos.x, pos.y, pos.z],
+  });
+  if (animal.memoria.length > MAX_MEMORY) {
+    // Conserva recientes y algunos de alto impacto (memoria episódica relevante).
+    const sorted = [...animal.memoria].sort((a,b)=> (Math.abs(b.impacto)+ (b.dia===world.dia?5:0)) - (Math.abs(a.impacto)+(a.dia===world.dia?5:0)));
+    const keep = new Set(sorted.slice(0, MAX_MEMORY).map((m)=>m));
+    animal.memoria = animal.memoria.filter((m)=>keep.has(m)).slice(-MAX_MEMORY);
+  }
 }
 
 /** Propaga un rumor entre animales en la misma locación. */
@@ -825,7 +844,27 @@ function chooseAction(world: World, animal: Animal, rng: Rng, perceptionIndex?: 
 }
 
 function startAction(world: World, animal: Animal, action: SimActionId, target: Animal | null): void {
-  const destination = actionLocation(world, animal, action, target);
+  let destination = actionLocation(world, animal, action, target);
+  // Replanificación: si el destino crítico no tiene recurso, busca alternativa.
+  if (action === 'beber') {
+    const r = world.recursosUbicacion?.[destination] as any;
+    if ((r?.agua ?? (destination.startsWith('rio') ? 100 : 0)) < 5) {
+      destination = actionLocation(world, animal, 'explorar', null);
+      remember(animal, world, { tipo: 'sin_agua', texto: `Replanificó: sin agua en destino, va a ${destination}.`, impacto: -1, ubicacion: animal.ubicacion, resultado: 'fallo', que: 'planificar' });
+    }
+  }
+  if (action === 'comer' && !foodAvailable(world, animal)) {
+    const r = world.recursosUbicacion?.[destination] as any;
+    if ((r?.comida ?? 0) < 5 && animal.inventario.comida <= 0) {
+      destination = actionLocation(world, animal, 'recolectar', null);
+      remember(animal, world, { tipo: 'sin_comida', texto: `Replanificó: sin comida, va a recolectar en ${destination}.`, impacto: -1, ubicacion: animal.ubicacion, resultado: 'fallo', que: 'planificar' });
+      const route2 = findRoute3D(animal.ubicacion, destination, animal.especie);
+      animal.objetivoId = null;
+      if (route2.length <= 1) { animal.accion = 'recolectar'; animal.accionRestante = actionDuration('recolectar'); animal.plan = null; }
+      else { animal.plan = { accion: 'recolectar', objetivoId: null, ruta: route2.slice(1) }; animal.accion = 'deambular'; animal.accionRestante = 1; }
+      return;
+    }
+  }
   const route = findRoute3D(animal.ubicacion, destination, animal.especie);
   animal.objetivoId = target?.id ?? null;
   if (route.length <= 1) {
@@ -884,19 +923,24 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     case 'beber': {
       const atWater = animal.ubicacion === 'rio' || animal.ubicacion === 'rio2';
       const drought = world.reglas.clima === 'sequia' || world.catastrofe?.tipo === 'sequia';
-      const amount = atWater ? (drought ? 60 : 80) : (drought ? 30 : 55);
+      const r = world.recursosUbicacion?.[animal.ubicacion] as any;
+      const aguaDisponible = r ? (r.agua ?? (atWater ? 100 : 20)) : (atWater ? 100 : 20);
+      if (aguaDisponible < 5) {
+        remember(animal, world, { tipo: 'sin_agua', texto: `No encontró agua en ${animal.ubicacion}.`, impacto: -3, ubicacion: animal.ubicacion, resultado: 'fallo', que: 'beber' });
+        animal.accion = 'explorar';
+        animal.accionRestante = 2;
+        break;
+      }
+      const amount = atWater ? (drought ? 55 : 80) : (drought ? 25 : 45);
+      const consumed = Math.min(aguaDisponible, atWater ? 8 : 4);
+      if (r) r.agua = Math.max(0, aguaDisponible - consumed);
       animal.necesidades.sed = clamp100(animal.necesidades.sed - amount);
-      if (atWater) {
+      if (atWater || aguaDisponible > 20) {
         animal.salud.vida = clamp100(animal.salud.vida + 0.5);
-        remember(animal, world, { tipo: 'agua_lugar', texto: `Bebió agua en ${animal.ubicacion}.`, impacto: 2, ubicacion: animal.ubicacion });
+        remember(animal, world, { tipo: 'agua_lugar', texto: `Bebió agua en ${animal.ubicacion} (queda ${Math.round((r?.agua ?? aguaDisponible)- (r?0:consumed))}).`, impacto: 2, ubicacion: animal.ubicacion, resultado: 'exito', que: 'beber' });
       } else {
-        remember(animal, world, { tipo: 'agua', texto: `Bebió algo en ${animal.ubicacion}.`, impacto: drought ? 0 : 1, ubicacion: animal.ubicacion });
-        if (drought && animal.necesidades.sed > 60) {
-          // Replanificación: buscar agua real en siguiente decisión.
-          animal.accion = 'explorar';
-          animal.accionRestante = 1;
-          remember(animal, world, { tipo: 'peligro', texto: `No encontró agua suficiente en ${animal.ubicacion}.`, impacto: -2, ubicacion: animal.ubicacion });
-        }
+        remember(animal, world, { tipo: 'agua', texto: `Bebió poca agua en ${animal.ubicacion}.`, impacto: 0, ubicacion: animal.ubicacion, resultado: 'fallo', que: 'beber' });
+        if (animal.necesidades.sed > 55) { animal.accion = 'explorar'; animal.accionRestante = 1; }
       }
       break;
     }
@@ -1029,9 +1073,16 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
           updateRel(animal, target, { atraccion: 8, afecto: 8, confianza: 5, familiaridad: 5 });
           logEvent(world, 'social', `${animal.nombre} y ${target.nombre} formaron pareja.`);
           const madre = animal.sexo === 'f' ? animal : target;
-          if (madre.salud.embarazoDias === 0 && rng() < 0.25 + world.reglas.natalidad / 200) {
+          const padre = animal.sexo === 'm' ? animal : target;
+          const climaHostil = world.reglas.clima === 'sequia' || world.reglas.clima === 'frio' || world.reglas.clima === 'ola_calor' || world.catastrofe;
+          const aptitud = (madre.genes.fertilidad + padre.genes.fertilidad + madre.genes.resistencia + madre.genes.salud) / 400;
+          const chance = (0.25 + world.reglas.natalidad / 220) * aptitud * (climaHostil ? 0.75 : 1);
+          if (madre.salud.embarazoDias === 0 && rng() < chance) {
             madre.salud.embarazoDias = SPECIES[madre.especie].gestacionDias;
+            remember(madre, world, { tipo: 'reproduccion', texto: `Quedó preñada en ${madre.ubicacion} (clima ${world.reglas.clima}).`, impacto: 3, ubicacion: madre.ubicacion, resultado: 'exito', que: 'reproduccion' });
             logEvent(world, 'nacimiento', `${madre.nombre} espera una cría.`);
+          } else if (climaHostil) {
+            remember(madre, world, { tipo: 'reproduccion', texto: `El clima/ambiente dificultó la reproducción en ${madre.ubicacion}.`, impacto: -1, ubicacion: madre.ubicacion, resultado: 'fallo', que: 'reproduccion' });
           }
         } else {
           updateRel(animal, target, { atraccion: 2, familiaridad: 2 });
@@ -1050,7 +1101,11 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
         ganador.salud.heridas = clamp100(ganador.salud.heridas + 5 + rng() * 8);
         updateRel(animal, target, { afecto: -10, confianza: -15, miedo: 8, rencor: 18, familiaridad: 2 });
         animal.reputacion = clampRel(animal.reputacion - 2);
-        remember(perdedor, world, { tipo: 'pelea', conId: ganador.id, texto: `Perdió una pelea contra ${ganador.nombre}.`, impacto: -6 });
+        remember(perdedor, world, { tipo: 'pelea', conId: ganador.id, texto: `Perdió una pelea contra ${ganador.nombre}.`, impacto: -6, ubicacion: animal.ubicacion, resultado: 'fallo', que: 'pelea' });
+        for (const o of world.animales) {
+          if (!o.viva || o.id === animal.id || o.id === target.id || o.ubicacion !== animal.ubicacion) continue;
+          remember(o, world, { tipo: 'peligro', conId: ganador.id, texto: `Presenció una pelea en ${animal.ubicacion}.`, impacto: -1, ubicacion: animal.ubicacion, resultado: 'peligro', que: 'señal_peligro' });
+        }
         logEvent(world, 'conflicto', `${ganador.nombre} ganó una pelea contra ${perdedor.nombre}.`);
       }
       break;
@@ -1198,8 +1253,48 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
   animal.objetivoId = null;
 }
 
+function survivalOverride(world: World, animal: Animal): Candidate | null {
+  const n = animal.necesidades; const h = animal.salud;
+  // Prioridad explícita: agua > comida > refugio/descanso > salud
+  if (n.sed > 82) return { action: 'beber', score: 999, target: null };
+  if (n.hambre > 85 && (animal.inventario.comida > 0 || foodAvailable(world, animal))) return { action: 'comer', score: 998, target: null };
+  if (n.hambre > 88) return { action: 'recolectar', score: 997, target: null };
+  if (h.vida < 25 || h.heridas > 60 || n.seguridad > 88) return { action: 'esconderse', score: 996, target: null };
+  if (n.sueno > 90 || h.fatiga > 88) return { action: 'dormir', score: 995, target: null };
+  return null;
+}
+
+function socialLearningTarget(world: World, animal: Animal): { location: LocationId; name: string; id: string; kind: 'comida'|'agua' } | null {
+  const hungry = animal.necesidades.hambre > 60;
+  const thirsty = animal.necesidades.sed > 60;
+  if (!hungry && !thirsty) return null;
+  for (const o of world.animales) {
+    if (!o.viva || o.id === animal.id) continue;
+    const same = o.ubicacion === animal.ubicacion;
+    const rel = animal.relaciones[o.id];
+    const known = same || (rel && (rel.confianza > 10 || rel.familiaridad > 15 || rel.afecto > 10));
+    if (!known) continue;
+    const mem = [...o.memoria].reverse().find((m) => (thirsty ? (m.tipo==='agua_lugar'||m.tipo==='agua') : (m.tipo==='comida_lugar'||m.tipo==='comida')) && (m.impacto ?? 0) > 0 && m.ubicacion);
+    if (mem?.ubicacion) return { location: mem.ubicacion, name: o.nombre, id: o.id, kind: thirsty ? 'agua' : 'comida' };
+    if (same && ((hungry && o.inventario.comida > 1) || (thirsty && (o.ubicacion.startsWith('rio'))))) {
+      return { location: o.ubicacion, name: o.nombre, id: o.id, kind: thirsty ? 'agua' : 'comida' };
+    }
+  }
+  return null;
+}
+
 function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
-  const decision = chooseAction(world, animal, rng, perceptionIndex);
+  // Aprendizaje social por observación: seguir a individuo exitoso.
+  const social = socialLearningTarget(world, animal);
+  if (social && animal.ubicacion !== social.location && rng() < 0.35) {
+    const action: SimActionId = social.kind === 'agua' ? 'beber' : 'comer';
+    remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Siguió la pista de ${social.name} hacia ${social.location} para ${social.kind}.`, impacto: 2, ubicacion: animal.ubicacion, donde: social.location, resultado: 'exito', que: 'observar' });
+    animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `observación: siguió a ${social.name}`, puntuaciones: [{ accion: action, score: 900 }] };
+    startAction(world, animal, action, null);
+    return;
+  }
+  const forced = survivalOverride(world, animal);
+  const decision = forced ?? chooseAction(world, animal, rng, perceptionIndex);
   const inputs = brainInputsFor(world, animal, perceptionIndex);
   const actionIndex = BRAIN_OUTPUTS.indexOf(decision.action as (typeof BRAIN_OUTPUTS)[number]);
   if (animal.aprendizaje) {
@@ -1245,7 +1340,12 @@ function applyLocationRisk(world: World, animal: Animal, rng: Rng): void {
     animal.salud.heridas = clamp100(animal.salud.heridas + 10 + rng() * 18);
     animal.salud.dolor = clamp100(animal.salud.dolor + 8);
     animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 25);
-    remember(animal, world, { tipo: 'emboscada', texto: 'Sufrió una emboscada en el bosque.', impacto: -5 });
+    remember(animal, world, { tipo: 'emboscada', texto: `Sufrió una emboscada en ${animal.ubicacion}.`, impacto: -5, ubicacion: animal.ubicacion, resultado: 'peligro', que: 'peligro' });
+    for (const o of world.animales) {
+      if (o.id !== animal.id && o.viva && o.ubicacion === animal.ubicacion) {
+        remember(o, world, { tipo: 'peligro', conId: animal.id, texto: `Vio una emboscada en ${animal.ubicacion}.`, impacto: -2, ubicacion: animal.ubicacion, resultado: 'peligro', que: 'señal_peligro' });
+      }
+    }
     return;
   }
   if (animal.ubicacion === 'cueva') {
@@ -1273,7 +1373,14 @@ function simulateAnimal(world: World, animal: Animal, rng: Rng, perceptionIndex?
   animal.necesidades.higiene = clamp100(animal.necesidades.higiene - 0.005);
 
   if (animal.plan) {
-    if (animal.plan.ruta.length > 0) {
+    // Replanificación: si surge emergencia vital, interrumpe el plan.
+    const emergency = (animal.necesidades.sed > 92) || (animal.necesidades.hambre > 94 && animal.inventario.comida <= 0) || (animal.salud.vida < 18);
+    if (emergency) {
+      animal.plan = null;
+      animal.accion = null;
+      animal.accionRestante = 0;
+      remember(animal, world, { tipo: 'plan', texto: `Interrumpió su plan por emergencia en ${animal.ubicacion}.`, impacto: -1, ubicacion: animal.ubicacion, resultado: 'fallo', que: 'planificar' });
+    } else if (animal.plan.ruta.length > 0) {
       animal.ubicacion = animal.plan.ruta.shift()!;
       animal.accion = 'deambular';
       animal.accionRestante = 1;
@@ -1375,6 +1482,19 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
   child.salud.vida = 100;
   child.necesidades = { hambre: 10, sed: 10, sueno: 20, seguridad: 10, social: 20, higiene: 0 };
   child.habilidades = makeSkills(rng, 0, 'cria');
+  // Adaptación ambiental: clima/bioma duro penaliza crías poco resistentes.
+  const climaHostil = world.reglas.clima === 'sequia' || world.reglas.clima === 'frio' || world.reglas.clima === 'ola_calor' || !!world.catastrofe;
+  const biome = biomeForLocation(mother.ubicacion);
+  const resistencia = child.genes.resistencia / 100;
+  const aptitudAmbiente = resistencia * 0.6 + (child.genes.salud / 100) * 0.4;
+  if (climaHostil && aptitudAmbiente < 0.45 && rng() < 0.35) {
+    child.salud.vida = 70;
+    child.necesidades.hambre = 35;
+    child.necesidades.sed = 35;
+    remember(mother, world, { tipo: 'reproduccion', texto: `Su cría nació débil por el ambiente hostil en ${mother.ubicacion}.`, impacto: -2, ubicacion: mother.ubicacion, resultado: 'fallo', que: 'nacimiento' });
+  }
+  if ((biome.id === 'montana' || biome.id === 'taiga') && resistencia < 0.35) child.salud.vida -= 10;
+  if ((biome.id === 'sabana' || biome.id === 'pradera') && child.genes.resistencia < 35 && world.reglas.clima === 'sequia') child.necesidades.sed += 15;
   child.relaciones[mother.id] = { afecto: 60, confianza: 40, miedo: 0, atraccion: 0, rencor: 0, familiaridad: 100 };
   mother.relaciones[child.id] = { afecto: 60, confianza: 40, miedo: 0, atraccion: 0, rencor: 0, familiaridad: 100 };
   if (father) {
@@ -1403,20 +1523,29 @@ function advanceDay(world: World, rng: Rng): void {
     const climateMul = world.reglas.clima === 'lluvia' ? 1.15 : world.reglas.clima === 'sequia' || world.reglas.clima === 'ola_calor' ? 0.45 : world.reglas.clima === 'frio' || world.reglas.clima === 'nieve' ? 0.7 : 1;
     const catMul = world.catastrofe?.tipo === 'sequia' ? 0.35 : world.catastrofe?.tipo === 'incendio' ? 0.6 : world.catastrofe?.tipo === 'plaga' ? 0.75 : 1;
     const regen = base * seasonMul * climateMul * catMul;
-    const r = world.recursosUbicacion[loc.id];
+    const r = world.recursosUbicacion[loc.id] as any;
     if (r) {
       r.comida = Math.min(120, r.comida + regen * 6);
       r.materiales = Math.min(100, r.materiales + regen * 3);
       r.medicina = Math.min(25, r.medicina + regen * 1.2);
+      const rain = world.reglas.clima === 'lluvia' ? 8 : world.reglas.clima === 'nieve' ? 3 : 0;
+      const drought = (world.reglas.clima === 'sequia' || world.reglas.clima === 'ola_calor' || world.catastrofe?.tipo === 'sequia') ? -8 : 0;
+      const waterBase = loc.id.startsWith('rio') ? 14 : 2;
+      r.agua = Math.max(0, Math.min(140, (r.agua ?? (loc.id.startsWith('rio') ? 120 : 30)) + waterBase * (0.5 + regen) + rain + drought));
+      const vegBase = (loc.id.startsWith('pradera') || loc.id.startsWith('bosque')) ? 6 : 1;
+      r.vegetacion = Math.max(0, Math.min(140, (r.vegetacion ?? 40) + vegBase * regen + (world.reglas.clima === 'lluvia' ? 4 : 0) + (drought ? -5 : 0)));
     }
   }
   // Presión de consumo por población (fuerza migración cuando se agota).
   const vivosAhora = world.animales.filter((a) => a.viva);
   for (const a of vivosAhora) {
-    const r = world.recursosUbicacion[a.ubicacion];
+    const r = world.recursosUbicacion[a.ubicacion] as any;
     if (!r) continue;
     r.comida = Math.max(0, r.comida - 0.15);
+    r.agua = Math.max(0, (r.agua ?? 0) - 0.08);
+    if (a.especie === 'conejo' || a.especie === 'ciervo' || a.especie === 'castor') r.vegetacion = Math.max(0, (r.vegetacion ?? 0) - 0.2);
     if (a.accion === 'recolectar' || a.accion === 'comer') r.comida = Math.max(0, r.comida - 0.1);
+    if (a.accion === 'beber') r.agua = Math.max(0, (r.agua ?? 0) - 1.2);
   }
   if (world.catastrofe) {
     world.catastrofe.diasRestantes -= 1;

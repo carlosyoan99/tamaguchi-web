@@ -1121,7 +1121,9 @@ export function WorldPanel() {
               <p>Supervivencia por especie (vivos): {Object.entries(porEspecie).map(([k,v])=>`${k} ${v}`).join(' · ') || '—'}</p>
               <p>Zona con más población: {topZona ? `${topZona[0]} (${topZona[1]})` : '—'} · Tamaño promedio actual: {(vivos.reduce((s,a)=>s+(a.fenotipo?.escala ?? 1),0)/Math.max(1,vivos.length)).toFixed(2)}</p>
               <p>Evolución reciente: {evo.length ? evo.slice(-6).map((e)=>`D${e.dia ?? '?'} gen ${e.generacion} vivos ${e.vivos ?? '?'} nac ${e.nacimientos ?? 0}`).join(' | ') : 'sin snapshots aún (avanza días)'}</p>
+              {evo.length > 1 && <p>Tendencia: {evo.slice(-5).map((e)=>`D${e.dia ?? '?'}:${e.vivos ?? '?'}v/${e.muertes ?? 0}m`).join(' → ')}</p>}
               {last?.genesPromedio && <p>Genes promedio (último): vel {last.genesPromedio.velocidad.toFixed(1)} · res {last.genesPromedio.resistencia.toFixed(1)} · fuerza {last.genesPromedio.fuerza.toFixed(1)} · tam { (last.tamanoPromedio ?? 1).toFixed(2)}</p>}
+              {evo.length > 0 && <p>Causas (acumuladas): {Object.entries(evo[evo.length-1]?.causas ?? causas).map(([k,v])=>`${k}: ${v}`).join(' · ') || '—'}</p>}
             </div>
           );
         })()}

@@ -165,6 +165,10 @@ export interface Memory {
   impacto: number;
   posicion?: [number, number, number];
   ubicacion?: LocationId;
+  que?: string;
+  donde?: LocationId;
+  resultado?: 'exito' | 'fallo' | 'peligro' | 'neutral';
+  minuto?: number;
 }
 
 export interface DecisionRecord {
@@ -250,7 +254,7 @@ export interface World {
   /** Almacén central del mercado. */
   almacen: { comida: number; materiales: number; medicina: number };
   /** Recursos por ubicación (Fase 4). */
-  recursosUbicacion: Record<string, { comida: number; materiales: number; medicina: number }>;
+  recursosUbicacion: Record<string, { comida: number; materiales: number; medicina: number; agua?: number; vegetacion?: number }>;
   /** Clima regional (Fase 5), opcional. Si falta, se usa el clima global. */
   climaRegional?: Record<string, 'templado' | 'lluvia' | 'sequia' | 'frio' | 'nieve' | 'ola_calor' | 'ola_frio' | 'tormenta' | 'niebla'>;
   /** Analítica evolutiva (Fase 7), opcional. */
