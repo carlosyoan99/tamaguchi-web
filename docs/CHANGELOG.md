@@ -2,6 +2,14 @@
 
 Formato basado en Keep a Changelog. Versionado SemVer con pre-releases `0.x.y`.
 
+## [1.5.1] — 2026-12-15
+
+### Corregido/Mejorado (v1.5.1, continuación auditoría)
+- **P3:** replay determinista de experiencias en el ciclo TD (muestras del buffer de aprendizaje).
+- **P5:** eliminado recálculo duplicado de `scoreActions` en decisión (reutiliza puntuaciones); benchmark 100/200/500/1000.
+- **P4/P1:** consolidado clima regional (`climateForLocation`) y simulación desacoplada del foco.
+- **Pruebas:** `tests/sim/v151.test.ts` (replay + estructura cerebro/learning).
+
 ## [1.4.1] — 2026-06-10
 
 Auditoría y endurecimiento.

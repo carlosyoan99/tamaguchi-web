@@ -883,13 +883,6 @@ export function scoreActions(world: World, animal: Animal, perceptionIndex?: Spa
   return biased.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
 }
 
-function chooseAction(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): Candidate {
-  const scores = scoreActions(world, animal, perceptionIndex);
-  // Ruido pequeño para evitar rutinas idénticas sin perder determinismo.
-  const jittered = scores.map((c, i) => ({ ...c, score: c.score + rng() * 3 - i * 0.001 }));
-  jittered.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
-  return jittered[0] ?? { action: 'deambular', target: null, score: 0 };
-}
 
 function startAction(world: World, animal: Animal, action: SimActionId, target: Animal | null): void {
   let destination = actionLocation(world, animal, action, target);
@@ -1414,7 +1407,15 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
     startAction(world, animal, action, null);
     return;
   }
-  const decision = forced ?? chooseAction(world, animal, rng, perceptionIndex);
+  const scores = forced ? null : scoreActions(world, animal, perceptionIndex);
+  let decision: Candidate;
+  if (forced) {
+    decision = forced;
+  } else {
+    const jittered = (scores ?? []).map((c, i) => ({ ...c, score: c.score + rng() * 3 - i * 0.001 }));
+    jittered.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
+    decision = jittered[0] ?? { action: 'deambular', target: null, score: 0 };
+  }
   const inputs = brainInputsFor(world, animal, perceptionIndex);
   const actionIndex = BRAIN_OUTPUTS.indexOf(decision.action as (typeof BRAIN_OUTPUTS)[number]);
   if (animal.aprendizaje) {
@@ -1434,14 +1435,15 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
       elapsedTicks: 0,
     };
   }
+  const topScores = (scores ?? [decision])
+    .slice(0, 5)
+    .map((c) => ({ accion: c.action, score: Math.round(c.score * 10) / 10 }));
   const record: DecisionRecord = {
     dia: world.dia,
     minuto: world.minuto,
     accion: decision.action,
     motivo: decision.target ? `objetivo: ${decision.target.nombre}` : 'necesidad propia',
-    puntuaciones: scoreActions(world, animal, perceptionIndex)
-      .slice(0, 5)
-      .map((c) => ({ accion: c.action, score: Math.round(c.score * 10) / 10 })),
+    puntuaciones: topScores,
   };
   animal.ultimaDecision = record;
   startAction(world, animal, decision.action, decision.target);

@@ -3,7 +3,7 @@
 Simulación local de animales en 3D. No hay backend, LLM ni telemetría. Tú eres
 administrador y observador: los animales deciden solos con IA de utilidad.
 
-Estado actual: **v1.4.1** (línea Mundo 3D).
+Estado actual: **v1.5.1** (línea Mundo 3D).
 
 ## Qué incluye
 
