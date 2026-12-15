@@ -15,6 +15,11 @@ Auditoría y endurecimiento.
 - Límite de escaneo en observación social (rendimiento).
 - README actualizado con sistemas nuevos.
 
+### Añadido (evidencia de profundidad)
+- `tests/sim/scene-realism.test.ts`: colisión 3D con hulls Three.js (`Box3`/`Sphere`) usando layout/constantes reales de escena (900 frames + estabilización, 0 penetraciones).
+- C6: prueba determinista de preferencia de imitación aprendida (con líder útil) vs control sin líder en corrida semi-natural.
+- B4: prueba multi-semilla/largo plazo (12 semillas x 4 días, frío+escasez) con ventaja agregada por linaje apto a bioma.
+
 ### Verificación
 - `npm run build` OK.
 - `npm test` OK (11 archivos, 82 tests).

@@ -31,3 +31,5 @@ Estado verificado localmente (2026-12-14): `npm test` pasa con **74 pruebas en 9
 - El entorno de Vitest es Node. La escena 3D completa no se monta en pruebas automáticas.
 - Los modelos GLB se validan por manifiesto/contratos y por revisión manual en la UI.
 - Para cambios de simulación, prioriza pruebas deterministas por semilla.
+
+- `tests/sim/scene-realism.test.ts`: evidencia de colisión 3D con hulls Three.js (Box3/Sphere) usando layout/constantes reales de escena (0 penetraciones), preferencia de imitación aprendida vs control sin líder, y selección por bioma-linaje (12 semillas x 4 días, ventaja agregada).
