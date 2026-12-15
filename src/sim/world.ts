@@ -1346,9 +1346,11 @@ function socialLearningTarget(world: World, animal: Animal): { location: Locatio
 
 function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
   const forced = survivalOverride(world, animal);
-  // Aprendizaje social por observación: seguir a líder/exitoso e imitar conducta (si no hay emergencia extrema).
-  const social = !forced ? socialLearningTarget(world, animal) : null;
-  if (social && rng() < 0.45) {
+  // Aprendizaje social por observación: seguir a líder/exitoso e imitar conducta.
+  // Si hay emergencia, también puede seguir a líder que conozca recurso (imitación útil).
+  const social = socialLearningTarget(world, animal);
+  const canFollow = social && (forced ? (forced.action === 'beber' || forced.action === 'comer' || forced.action === 'recolectar') : true);
+  if (canFollow && rng() < 0.6) {
     const action: SimActionId = social.imitateAction ?? (social.kind === 'agua' ? 'beber' : 'comer');
     if (social.id) {
       updateRel(animal, world.animales.find((x) => x.id === social.id) ?? animal, { confianza: 1, familiaridad: 1, afecto: 0.5 });
