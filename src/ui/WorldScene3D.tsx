@@ -5,7 +5,7 @@ import { LOCATIONS, SPECIES, SPECIES_LIST } from '../sim/catalog';
 import { playSpeciesSound } from './worldSound';
 import type { Animal, LocationId, SpeciesId, World } from '../sim/types';
 import { MAP_SCALE, configureTerrain, seededRandom, terrainHeight as baseTerrainHeight } from '../sim/map3d';
-import { resolveSceneStep, type Obstacle } from '../sim/collision';
+import { resolveSceneStep, SCENE_FENCE_OBSTACLES, type Obstacle } from '../sim/collision';
 import { animalLodLevel } from './3d/AnimalLOD';
 import {
   applyAnimalLod,
@@ -826,12 +826,7 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
 
     const animalsGroup = new THREE.Group();
     scene.add(animalsGroup);
-    const obstacles: Obstacle[] = [];
-    // Valla como colisionador de caja hueca (4 segmentos).
-    obstacles.push({ kind: 'box', x: -33.6, z: 0, hw: 0.3, hd: 26.5 });
-    obstacles.push({ kind: 'box', x:  33.6, z: 0, hw: 0.3, hd: 26.5 });
-    obstacles.push({ kind: 'box', x: 0, z: -25.6, hw: 34.5, hd: 0.3 });
-    obstacles.push({ kind: 'box', x: 0, z:  25.6, hw: 34.5, hd: 0.3 });
+    const obstacles: Obstacle[] = [...SCENE_FENCE_OBSTACLES];
     // Instancing para animales lejanos: un mesh por especie.
     const farGeometry = new THREE.SphereGeometry(0.22, 6, 6);
     const instancedBySpecies = new Map<SpeciesId, THREE.InstancedMesh>();

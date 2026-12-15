@@ -62,6 +62,14 @@ export function resolveCollisions2D(
   return { x, z };
 }
 
+export const SCENE_BOUNDS = { minX: -32.6, maxX: 32.6, minZ: -24.6, maxZ: 24.6 } as const;
+export const SCENE_FENCE_OBSTACLES: Obstacle[] = [
+  { kind: 'box', x: -33.6, z: 0, hw: 0.3, hd: 26.5 },
+  { kind: 'box', x:  33.6, z: 0, hw: 0.3, hd: 26.5 },
+  { kind: 'box', x: 0, z: -25.6, hw: 34.5, hd: 0.3 },
+  { kind: 'box', x: 0, z:  25.6, hw: 34.5, hd: 0.3 },
+];
+
 export function resolveSceneStep(
   pos: { x: number; z: number },
   others: Array<{ x: number; z: number }>,
@@ -83,7 +91,7 @@ export function resolveSceneStep(
         x += 0.03;
       }
     }
-    const solved = resolveCollisions2D({ x, z }, obstacles, 0.5, { minX: -32.6, maxX: 32.6, minZ: -24.6, maxZ: 24.6 }, 2);
+    const solved = resolveCollisions2D({ x, z }, obstacles, 0.5, SCENE_BOUNDS, 2);
     x = solved.x;
     z = solved.z;
   }
