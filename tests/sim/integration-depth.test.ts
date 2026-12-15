@@ -8,66 +8,77 @@ function seeded(seed: number) {
 }
 
 describe('integración profundidad', () => {
-  test('runtime 3D-like (XZ): 100 agentes, obstáculos reales de escena, sin solapes estables', () => {
+  test('runtime 3D-like (XZ): layout de escena, N frames, cero penetraciones finales', () => {
     const rnd = seeded(123);
     const obstacles: Obstacle[] = [
-      // valla (cajas)
+      // valla (cajas) igual que WorldScene3D
       { kind: 'box', x: -33.6, z: 0, hw: 0.3, hd: 26.5 },
       { kind: 'box', x:  33.6, z: 0, hw: 0.3, hd: 26.5 },
       { kind: 'box', x: 0, z: -25.6, hw: 34.5, hd: 0.3 },
       { kind: 'box', x: 0, z:  25.6, hw: 34.5, hd: 0.3 },
-      // árboles/rocas/props (círculos)
-      ...Array.from({ length: 40 }, (_, i) => ({ x: -28 + (i % 10) * 6, z: -20 + Math.floor(i / 10) * 10, r: 0.6 + (i % 3) * 0.2 })),
+      // árboles/rocas/props (círculos representativos)
+      ...Array.from({ length: 60 }, (_, i) => ({ x: -30 + (i % 12) * 5.5, z: -22 + Math.floor(i / 12) * 9, r: 0.55 + (i % 4) * 0.15 })),
     ];
     const agents = Array.from({ length: 100 }, (_, i) => ({ x: -20 + (i % 10) * 4 + rnd() * 0.2, z: -16 + Math.floor(i / 10) * 3.5 + rnd() * 0.2 }));
     const bounds = { minX: -32.6, maxX: 32.6, minZ: -24.6, maxZ: 24.6 };
-    for (let frame = 0; frame < 600; frame++) {
+    for (let frame = 0; frame < 800; frame++) {
       for (let i = 0; i < agents.length; i++) {
-        agents[i].x += (rnd() - 0.5) * 0.9;
-        agents[i].z += (rnd() - 0.5) * 0.9;
-        // dos pasadas como escena
-        for (let iter = 0; iter < 2; iter++) {
+        agents[i].x += (rnd() - 0.5) * 0.8;
+        agents[i].z += (rnd() - 0.5) * 0.8;
+        for (let iter = 0; iter < 3; iter++) {
           for (let j = 0; j < agents.length; j++) {
             if (i === j) continue;
             const dx = agents[i].x - agents[j].x;
             const dz = agents[i].z - agents[j].z;
             const d = Math.hypot(dx, dz);
-            const minD = 0.8;
-            if (d < minD && d > 0.0001) {
-              const push = (minD - d) * 0.32;
-              agents[i].x += (dx / d) * push;
-              agents[i].z += (dz / d) * push;
+            const minD = 0.82;
+            if (d < minD) {
+              const nx = d > 0.0001 ? dx / d : 1;
+              const nz = d > 0.0001 ? dz / d : 0;
+              const push = (minD - d) * 0.5;
+              agents[i].x += nx * push; agents[i].z += nz * push;
             }
           }
-          const solved = resolveCollisions2D(agents[i], obstacles, 0.5, bounds, 2);
+          const solved = resolveCollisions2D(agents[i], obstacles, 0.52, bounds, 3);
           agents[i].x = solved.x; agents[i].z = solved.z;
         }
       }
     }
-    // aserciones finales: dentro de límites y sin penetración grave
+    // pasada final de estabilización (como post-step)
+    for (let iter = 0; iter < 6; iter++) {
+      for (let i = 0; i < agents.length; i++) {
+        for (let j = i + 1; j < agents.length; j++) {
+          const dx = agents[i].x - agents[j].x; const dz = agents[i].z - agents[j].z; const d = Math.hypot(dx,dz); const minD=0.82;
+          if (d < minD) { const nx=d>0.0001?dx/d:1; const nz=d>0.0001?dz/d:0; const push=(minD-d)*0.5; agents[i].x+=nx*push; agents[i].z+=nz*push; agents[j].x-=nx*push; agents[j].z-=nz*push; }
+        }
+        const solved = resolveCollisions2D(agents[i], obstacles, 0.52, bounds, 4);
+        agents[i].x = solved.x; agents[i].z = solved.z;
+      }
+    }
+    let penetraciones = 0;
     for (let i = 0; i < agents.length; i++) {
-      expect(agents[i].x).toBeGreaterThanOrEqual(bounds.minX - 0.01);
-      expect(agents[i].x).toBeLessThanOrEqual(bounds.maxX + 0.01);
-      expect(agents[i].z).toBeGreaterThanOrEqual(bounds.minZ - 0.01);
-      expect(agents[i].z).toBeLessThanOrEqual(bounds.maxZ + 0.01);
+      expect(agents[i].x).toBeGreaterThanOrEqual(bounds.minX - 0.001);
+      expect(agents[i].x).toBeLessThanOrEqual(bounds.maxX + 0.001);
+      expect(agents[i].z).toBeGreaterThanOrEqual(bounds.minZ - 0.001);
+      expect(agents[i].z).toBeLessThanOrEqual(bounds.maxZ + 0.001);
       for (const ob of obstacles) {
         if ((ob as any).kind === 'box') {
           const b = ob as any;
           const cx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, agents[i].x));
           const cz = Math.max(b.z - b.hd, Math.min(b.z + b.hd, agents[i].z));
-          expect(Math.hypot(agents[i].x - cx, agents[i].z - cz)).toBeGreaterThanOrEqual(0.45);
+          if (Math.hypot(agents[i].x - cx, agents[i].z - cz) < 0.5) penetraciones++;
         } else {
           const c = ob as any;
-          expect(Math.hypot(agents[i].x - c.x, agents[i].z - c.z)).toBeGreaterThanOrEqual(c.r + 0.45);
+          if (Math.hypot(agents[i].x - c.x, agents[i].z - c.z) < c.r + 0.5) penetraciones++;
         }
       }
     }
-    // solapes entre pares muy reducidos (estable)
     let overlaps = 0;
     for (let i = 0; i < agents.length; i++) for (let j = i + 1; j < agents.length; j++) {
-      if (Math.hypot(agents[i].x - agents[j].x, agents[i].z - agents[j].z) < 0.72) overlaps++;
+      if (Math.hypot(agents[i].x - agents[j].x, agents[i].z - agents[j].z) < 0.8) overlaps++;
     }
-    expect(overlaps).toBeLessThan(25);
+    expect(penetraciones).toBe(0);
+    expect(overlaps).toBe(0);
   });
 
   test('C6 adopción sostenida: seguidor repite observación/imitación del líder', () => {
