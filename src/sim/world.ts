@@ -866,6 +866,12 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
         animal.necesidades.hambre = clamp100(animal.necesidades.hambre - 55);
         animal.salud.vida = clamp100(animal.salud.vida + 0.5);
         remember(animal, world, { tipo: 'comida_lugar', texto: `Encontró comida en ${animal.ubicacion}.`, impacto: 2, ubicacion: animal.ubicacion });
+        // Señal local simple: otros en la zona aprenden que aquí hay comida.
+        for (const o of world.animales) {
+          if (o.id !== animal.id && o.viva && o.ubicacion === animal.ubicacion) {
+            remember(o, world, { tipo: 'comida_lugar', texto: `Vio a ${animal.nombre} encontrar comida en ${animal.ubicacion}.`, impacto: 1, ubicacion: animal.ubicacion, conId: animal.id });
+          }
+        }
       } else {
         animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 2);
         remember(animal, world, { tipo: 'sin_comida', texto: `No encontró comida en ${animal.ubicacion}.`, impacto: -2, ubicacion: animal.ubicacion });
@@ -877,12 +883,20 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     }
     case 'beber': {
       const atWater = animal.ubicacion === 'rio' || animal.ubicacion === 'rio2';
-      animal.necesidades.sed = clamp100(animal.necesidades.sed - (atWater ? 80 : 55));
+      const drought = world.reglas.clima === 'sequia' || world.catastrofe?.tipo === 'sequia';
+      const amount = atWater ? (drought ? 60 : 80) : (drought ? 30 : 55);
+      animal.necesidades.sed = clamp100(animal.necesidades.sed - amount);
       if (atWater) {
         animal.salud.vida = clamp100(animal.salud.vida + 0.5);
         remember(animal, world, { tipo: 'agua_lugar', texto: `Bebió agua en ${animal.ubicacion}.`, impacto: 2, ubicacion: animal.ubicacion });
       } else {
-        remember(animal, world, { tipo: 'agua', texto: `Bebió algo en ${animal.ubicacion}.`, impacto: 1, ubicacion: animal.ubicacion });
+        remember(animal, world, { tipo: 'agua', texto: `Bebió algo en ${animal.ubicacion}.`, impacto: drought ? 0 : 1, ubicacion: animal.ubicacion });
+        if (drought && animal.necesidades.sed > 60) {
+          // Replanificación: buscar agua real en siguiente decisión.
+          animal.accion = 'explorar';
+          animal.accionRestante = 1;
+          remember(animal, world, { tipo: 'peligro', texto: `No encontró agua suficiente en ${animal.ubicacion}.`, impacto: -2, ubicacion: animal.ubicacion });
+        }
       }
       break;
     }
@@ -891,6 +905,7 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
       animal.salud.fatiga = clamp100(animal.salud.fatiga - 55);
       animal.salud.vida = clamp100(animal.salud.vida + 2);
       animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad - 8);
+      remember(animal, world, { tipo: 'refugio', texto: `Descansó en ${animal.ubicacion}.`, impacto: 1, ubicacion: animal.ubicacion });
       break;
     case 'descansar':
       animal.salud.fatiga = clamp100(animal.salud.fatiga - 35);
@@ -898,27 +913,41 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
       animal.salud.dolor = clamp100(animal.salud.dolor - 6);
       break;
     case 'recolectar': {
-      const cantidad = 1 + Math.floor(s.recoleccion / 35) + (rng() < 0.25 ? 1 : 0);
+      const r = world.recursosUbicacion?.[animal.ubicacion];
+      const disponible = r ? r.comida : 20;
+      const cantidad = Math.min(disponible, 1 + Math.floor(s.recoleccion / 35) + (rng() < 0.25 ? 1 : 0));
       animal.inventario.comida += cantidad;
       animal.inventario.materiales += 1;
-      const r = world.recursosUbicacion?.[animal.ubicacion];
-      if (r) r.comida = Math.max(0, r.comida - cantidad);
+      if (r) {
+        r.comida = Math.max(0, r.comida - cantidad);
+        r.materiales = Math.max(0, r.materiales - 0.5);
+      }
       animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 5);
       animal.salud.fatiga = clamp100(animal.salud.fatiga + 6);
       s.recoleccion = clamp100(s.recoleccion + 0.4);
+      remember(animal, world, { tipo: cantidad > 0 ? 'comida_lugar' : 'sin_comida', texto: cantidad > 0 ? `Recolectó ${cantidad} comida en ${animal.ubicacion}.` : `No había qué recolectar en ${animal.ubicacion}.`, impacto: cantidad > 0 ? 2 : -2, ubicacion: animal.ubicacion });
       break;
     }
     case 'cazar': {
       const exito = 0.35 + s.caza / 220 + animal.genes.fuerza / 300 - LOCATIONS[animal.ubicacion].riesgo;
       if (rng() < exito) {
-        animal.inventario.comida += 2 + (rng() < 0.3 ? 1 : 0);
+        const presa = 2 + (rng() < 0.3 ? 1 : 0);
+        animal.inventario.comida += presa;
+        const r = world.recursosUbicacion?.[animal.ubicacion];
+        if (r) r.comida = Math.max(0, r.comida - 0.5);
         animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 4);
         s.caza = clamp100(s.caza + 0.6);
+        remember(animal, world, { tipo: 'comida_lugar', texto: `Cazó con éxito en ${animal.ubicacion}.`, impacto: 3, ubicacion: animal.ubicacion });
       } else {
         animal.salud.heridas = clamp100(animal.salud.heridas + 12 + rng() * 18);
         animal.salud.dolor = clamp100(animal.salud.dolor + 10);
         animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 18);
-        remember(animal, world, { tipo: 'caza_fallida', texto: 'Salió herido de una cacería.', impacto: -4 });
+        remember(animal, world, { tipo: 'caza_fallida', texto: `Falló una cacería en ${animal.ubicacion}.`, impacto: -4, ubicacion: animal.ubicacion });
+        for (const o of world.animales) {
+          if (o.id !== animal.id && o.viva && o.ubicacion === animal.ubicacion) {
+            remember(o, world, { tipo: 'peligro', texto: `Vio peligro/cacería fallida en ${animal.ubicacion}.`, impacto: -1, ubicacion: animal.ubicacion, conId: animal.id });
+          }
+        }
       }
       animal.salud.fatiga = clamp100(animal.salud.fatiga + 12);
       break;
@@ -1057,7 +1086,7 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     case 'esconderse':
       animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad - 15);
       animal.salud.fatiga = clamp100(animal.salud.fatiga + 2);
-      remember(animal, world, { tipo: 'escondite', texto: 'Se escondió para evitar un peligro.', impacto: 1 });
+      remember(animal, world, { tipo: 'refugio', texto: `Se escondió en ${animal.ubicacion}.`, impacto: 2, ubicacion: animal.ubicacion });
       break;
     case 'defender':
       animal.habilidades.combate = clamp100(animal.habilidades.combate + 1);
@@ -1366,16 +1395,28 @@ function birth(world: World, mother: Animal, rng: Rng): Animal {
 
 function advanceDay(world: World, rng: Rng): void {
   world.estacion = seasonFor(world.dia);
-  // Regeneración de recursos por bioma (Fase 4).
+  // Regeneración dinámica por bioma + estación + clima/catástrofe.
   for (const loc of LOCATION_LIST) {
     const biome = biomeForLocation(loc.id);
-    const regen = biome.regeneracion;
+    const base = biome.regeneracion;
+    const seasonMul = world.estacion === 'primavera' ? 1.2 : world.estacion === 'verano' ? 0.9 : world.estacion === 'otono' ? 1.0 : 0.55;
+    const climateMul = world.reglas.clima === 'lluvia' ? 1.15 : world.reglas.clima === 'sequia' || world.reglas.clima === 'ola_calor' ? 0.45 : world.reglas.clima === 'frio' || world.reglas.clima === 'nieve' ? 0.7 : 1;
+    const catMul = world.catastrofe?.tipo === 'sequia' ? 0.35 : world.catastrofe?.tipo === 'incendio' ? 0.6 : world.catastrofe?.tipo === 'plaga' ? 0.75 : 1;
+    const regen = base * seasonMul * climateMul * catMul;
     const r = world.recursosUbicacion[loc.id];
     if (r) {
-      r.comida = Math.min(100, r.comida + regen * 5);
+      r.comida = Math.min(120, r.comida + regen * 6);
       r.materiales = Math.min(100, r.materiales + regen * 3);
-      r.medicina = Math.min(20, r.medicina + regen * 1);
+      r.medicina = Math.min(25, r.medicina + regen * 1.2);
     }
+  }
+  // Presión de consumo por población (fuerza migración cuando se agota).
+  const vivosAhora = world.animales.filter((a) => a.viva);
+  for (const a of vivosAhora) {
+    const r = world.recursosUbicacion[a.ubicacion];
+    if (!r) continue;
+    r.comida = Math.max(0, r.comida - 0.15);
+    if (a.accion === 'recolectar' || a.accion === 'comer') r.comida = Math.max(0, r.comida - 0.1);
   }
   if (world.catastrofe) {
     world.catastrofe.diasRestantes -= 1;
@@ -1480,7 +1521,8 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
       const dayRng = mulberry32((world.seed ^ Math.imul(world.dia, 0x85ebca6b)) >>> 0);
       const before = world.animales.length;
       advanceDay(world, dayRng);
-      summary.nacimientos += Math.max(0, world.animales.length - before);
+      const birthsDay = Math.max(0, world.animales.length - before);
+      summary.nacimientos += birthsDay;
       // Snapshot de evolución (ligero) para métricas UI.
       const vivos = world.animales.filter((a) => a.viva);
       if (vivos.length > 0) {
@@ -1495,7 +1537,21 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
           temperamento: avg((a)=>a.genes.temperamento),
         } as Genes;
         const gen = Math.round(avg((a)=>a.generacion ?? 0));
-        world.evolucionStats = [...(world.evolucionStats ?? []).slice(-59), { generacion: gen, genesPromedio: avgGenes }];
+        const causas: Record<string, number> = {};
+        for (const a of world.animales) {
+          if (!a.viva && a.causaMuerte) causas[a.causaMuerte] = (causas[a.causaMuerte] ?? 0) + 1;
+        }
+        const deathsTotal = Object.values(causas).reduce((s,n)=>s+n,0);
+        world.evolucionStats = [...(world.evolucionStats ?? []).slice(-59), {
+          dia: world.dia,
+          generacion: gen,
+          genesPromedio: avgGenes,
+          nacimientos: birthsDay,
+          muertes: deathsTotal,
+          vivos: vivos.length,
+          tamanoPromedio: avg((a)=>a.fenotipo?.escala ?? 1),
+          causas,
+        }];
       }
     }
     const absoluteMinute = world.dia * 1440 + world.minuto;
@@ -1506,9 +1562,14 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
       if (animal.salud.vida <= 0) {
         animal.viva = false;
         animal.stage = 'muerto';
-        animal.causaMuerte = animal.salud.infeccion > 30 ? 'infeccion' : animal.salud.heridas > 40 ? 'heridas' : 'hambre';
+        const causa = animal.salud.infeccion > 30 ? 'infeccion'
+          : animal.salud.heridas > 40 ? 'heridas'
+          : animal.necesidades.sed > 92 ? 'sed'
+          : animal.necesidades.hambre > 92 ? 'hambre'
+          : 'agotamiento';
+        animal.causaMuerte = causa;
         summary.muertes += 1;
-        logEvent(world, 'muerte', `${animal.nombre} murió (${animal.causaMuerte}).`);
+        logEvent(world, 'muerte', `${animal.nombre} murió (${causa}).`);
         continue;
       }
       // LOD: con poblaciones grandes, los animales lejos del foco se

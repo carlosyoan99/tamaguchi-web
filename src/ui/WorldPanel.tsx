@@ -1108,12 +1108,20 @@ export function WorldPanel() {
           const conflictos = world.eventos.filter(e=>e.tipo==='conflicto').length;
           const causas: Record<string, number> = {};
           for (const a of world.animales) if (!a.viva && a.causaMuerte) causas[a.causaMuerte] = (causas[a.causaMuerte] ?? 0) + 1;
-          const evo = (world.evolucionStats ?? []).slice(-10);
+          const evo = (world.evolucionStats ?? []).slice(-12);
+          const last = evo[evo.length - 1];
+          const vivos = world.animales.filter(a=>a.viva);
+          const porEspecie = vivos.reduce<Record<string, number>>((acc,a)=>{acc[a.especie]=(acc[a.especie]??0)+1; return acc;}, {});
+          const porZona = vivos.reduce<Record<string, number>>((acc,a)=>{acc[a.ubicacion]=(acc[a.ubicacion]??0)+1; return acc;}, {});
+          const topZona = Object.entries(porZona).sort((a,b)=>b[1]-a[1])[0];
           return (
             <div className="world-note">
-              <p><strong>{total}</strong> eventos · <strong>{nac}</strong> nacimientos · <strong>{muertes}</strong> muertes · <strong>{conflictos}</strong> conflictos</p>
+              <p><strong>{total}</strong> eventos · <strong>{nac}</strong> nacimientos · <strong>{muertes}</strong> muertes · <strong>{conflictos}</strong> conflictos · <strong>{vivos.length}</strong> vivos</p>
               <p>Causas de muerte: {Object.keys(causas).length ? Object.entries(causas).map(([k,v])=>`${k}: ${v}`).join(' · ') : 'sin muertes registradas'}</p>
-              <p>Evolución (últimos días): {evo.length ? evo.map((e)=>`D${(world.dia - (evo.length-1-evo.indexOf(e)))} gen ${e.generacion}`).slice(-5).join(' | ') : 'sin snapshots aún'}</p>
+              <p>Supervivencia por especie (vivos): {Object.entries(porEspecie).map(([k,v])=>`${k} ${v}`).join(' · ') || '—'}</p>
+              <p>Zona con más población: {topZona ? `${topZona[0]} (${topZona[1]})` : '—'} · Tamaño promedio actual: {(vivos.reduce((s,a)=>s+(a.fenotipo?.escala ?? 1),0)/Math.max(1,vivos.length)).toFixed(2)}</p>
+              <p>Evolución reciente: {evo.length ? evo.slice(-6).map((e)=>`D${e.dia ?? '?'} gen ${e.generacion} vivos ${e.vivos ?? '?'} nac ${e.nacimientos ?? 0}`).join(' | ') : 'sin snapshots aún (avanza días)'}</p>
+              {last?.genesPromedio && <p>Genes promedio (último): vel {last.genesPromedio.velocidad.toFixed(1)} · res {last.genesPromedio.resistencia.toFixed(1)} · fuerza {last.genesPromedio.fuerza.toFixed(1)} · tam { (last.tamanoPromedio ?? 1).toFixed(2)}</p>}
             </div>
           );
         })()}
@@ -1146,11 +1154,12 @@ export function WorldPanel() {
           <section className="world-help-card"><h4>Objetivo</h4><p>Observa y administra un ecosistema autónomo. Los animales toman decisiones por utilidad + red neuronal, aprenden con recompensas y se adaptan al clima, estaciones y eventos.</p></section>
           <section className="world-help-card"><h4>Animales y especies</h4><p>Hay 8 especies (conejo, ciervo, lobo, zorro, castor, búho, mapache, oso). Cada una tiene dieta, sociabilidad, ritmo de necesidades y roles posibles distintos. Cada individuo tiene genes y personalidad propios (variantes).</p></section>
           <section className="world-help-card"><h4>Necesidades y salud</h4><p>Hambre, sed, sueño, seguridad, social e higiene suben con el tiempo. Si hambre/sed llegan muy alto o hay heridas/infección, la vida baja. Comer, beber, dormir, descansar y curar ayudan a recuperarse.</p></section>
-          <section className="world-help-card"><h4>Red neuronal</h4><p>Cada animal tiene un cerebro 20-24-22. Las entradas representan necesidades, entorno y contexto; las salidas sesgan la utilidad de 22 acciones. La red no reemplaza la lógica de supervivencia: la complementa.</p></section>
-          <section className="world-help-card"><h4>Aprendizaje real</h4><p>Después de actuar, el animal compara el estado antes/después y obtiene una recompensa (necesidades, vida, heridas). Esa señal ajusta pesos (TD/feedback) y actualiza memoria de aprendizaje. Con el tiempo mejora en su entorno.</p></section>
+          <section className="world-help-card"><h4>Red neuronal</h4><p>Cada animal tiene un cerebro 28-32-22. Las entradas representan necesidades, entorno, recursos locales, clima/estación, peligro y contexto; las salidas sesgan la utilidad de 22 acciones. La red no reemplaza la lógica de supervivencia: la complementa.</p></section>
+          <section className="world-help-card"><h4>Aprendizaje y memoria</h4><p>Después de actuar, el animal compara estado antes/después y obtiene una recompensa. Ajusta pesos (feedback/TD) y guarda memoria episódica (qué pasó, dónde y resultado: comida, agua, peligro, refugio). Esa memoria influye en decisiones y destinos futuros.</p></section>
           <section className="world-help-card"><h4>Habilidades y roles</h4><p>Habilidades: recolección, caza, construcción, medicina, social, combate, enseñanza. Roles: líder, médico, maestro, constructor, recolector, explorador, guardián, cazador, cuidador, mediador, aprendiz. Los roles influyen en comportamiento y apoyo al grupo.</p></section>
           <section className="world-help-card"><h4>Reproducción y herencia</h4><p>Adultos compatibles pueden cortejar y reproducirse. Las crías heredan mezcla de genes/personalidad y cerebro de padres, con mutación pequeña. Así aparecen variantes y evolución entre generaciones.</p></section>
-          <section className="world-help-card"><h4>Clima, estaciones y zonas</h4><p>Primavera/verano/otoño/invierno y eventos (lluvia, sequía, frío, tormenta, etc.) cambian necesidades y riesgos. Cada zona tiene recursos y peligros distintos; los animales deben adaptarse y moverse.</p></section>
+          <section className="world-help-card"><h4>Clima, zonas y recursos dinámicos</h4><p>Primavera/verano/otoño/invierno y eventos cambian necesidades y riesgos. La comida/agua/materiales se agotan y regeneran por zona según bioma, estación y clima; esto obliga a migrar. Los animales planifican rutas a objetivos (comida/agua/refugio) y replanifican si fallan.</p></section>
+          <section className="world-help-card"><h4>Adaptación y señales</h4><p>El clima/bioma afecta más a unos rasgos que a otros (resistencia, tamaño), generando selección natural. Los animales dejan señales locales simples: al encontrar comida o peligro, otros en la zona lo recuerdan. El Registro muestra evolución, causas de muerte y supervivencia por especie.</p></section>
           <section className="world-help-card"><h4>Controles</h4><p>Espacio pausa, Tab modo, M vista, F seguir, V libre, S guardar, 1/2/3 velocidad, Esc deseleccionar. Desde Administrar puedes crear, curar, alimentar, mover, mutar o forzar eventos.</p></section>
           <section className="world-help-card"><h4>Ejemplos visuales</h4><p>🐰 herbívoro (pradera/bosque) · 🦌 herbívoro veloz · 🐺 carnívoro de manada · 🦊 omnívoro curioso · 🦫 constructor de río · 🦉 nocturno volador · 🦝 oportunista · 🐻 fuerte/solitario. Los colores/tamaños varían por fenotipo heredado.</p></section>
           <section className="world-help-card"><h4>Consejo de supervivencia</h4><p>Si una población baja, revisa agua (río), comida local y clima. En sequía/frío los animales consumen más: conviene dar recursos, refugio o moverlos a zonas seguras.</p></section>

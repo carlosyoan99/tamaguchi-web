@@ -211,7 +211,7 @@ export interface Animal {
   accionRestante: number;
   objetivoId: string | null;
   viva: boolean;
-  causaMuerte: 'edad' | 'heridas' | 'infeccion' | 'hambre' | null;
+  causaMuerte: 'edad' | 'heridas' | 'infeccion' | 'hambre' | 'sed' | 'agotamiento' | 'frio' | null;
   ultimaDecision: DecisionRecord | null;
   cerebro: Brain;
   aprendizaje?: BrainLearningState;
@@ -254,7 +254,16 @@ export interface World {
   /** Clima regional (Fase 5), opcional. Si falta, se usa el clima global. */
   climaRegional?: Record<string, 'templado' | 'lluvia' | 'sequia' | 'frio' | 'nieve' | 'ola_calor' | 'ola_frio' | 'tormenta' | 'niebla'>;
   /** Analítica evolutiva (Fase 7), opcional. */
-  evolucionStats?: { generacion: number; genesPromedio: Genes }[];
+  evolucionStats?: {
+    dia?: number;
+    generacion: number;
+    genesPromedio: Genes;
+    nacimientos?: number;
+    muertes?: number;
+    vivos?: number;
+    tamanoPromedio?: number;
+    causas?: Record<string, number>;
+  }[];
   animales: Animal[];
   eventos: WorldEvent[];
   reglas: WorldRules;

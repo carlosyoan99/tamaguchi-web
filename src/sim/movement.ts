@@ -61,13 +61,15 @@ export function actionLocation(world: World, animal: Animal, action: SimActionId
   return natural;
 }
 
-function memoryBonus(animal: Animal, action: 'comer' | 'beber', id: LocationId): number {
+function memoryBonus(animal: Animal, action: 'comer' | 'beber' | 'dormir' | 'esconderse', id: LocationId): number {
   let bonus = 0;
-  for (const m of animal.memoria.slice(-20)) {
+  for (const m of animal.memoria.slice(-24)) {
     if (m.ubicacion !== id) continue;
     if (action === 'comer' && (m.tipo === 'comida' || m.tipo === 'comida_lugar')) bonus += m.impacto > 0 ? 10 : -12;
     if (action === 'beber' && (m.tipo === 'agua' || m.tipo === 'agua_lugar')) bonus += m.impacto > 0 ? 12 : -12;
     if (m.tipo === 'sin_comida' && action === 'comer') bonus -= 14;
+    if ((action === 'dormir' || action === 'esconderse') && (m.tipo === 'refugio' || m.tipo === 'escondite')) bonus += m.impacto > 0 ? 10 : -8;
+    if ((action === 'dormir' || action === 'esconderse' || action === 'comer' || action === 'beber') && (m.tipo === 'peligro' || m.tipo === 'emboscada' || m.tipo === 'caza_fallida')) bonus -= 8;
   }
   return Math.max(-40, Math.min(40, bonus));
 }
@@ -86,20 +88,25 @@ function actionLocationCore(world: World, animal: Animal, action: SimActionId, t
         return r.comida + herb + omni + carc + memoryBonus(animal, 'comer', id);
       });
     case 'beber':
-      return bestLocation(world, animal, ['rio', 'rio2', 'pradera2', 'bosque2'] as LocationId[], (id) => (id.startsWith('rio') ? 100 : 30) + (res(id).comida * 0.1) + memoryBonus(animal, 'beber', id));
+      return bestLocation(world, animal, ['rio', 'rio2', 'pradera2', 'bosque2'] as LocationId[], (id) => {
+        const water = id.startsWith('rio') ? 100 : 30;
+        const drought = world.reglas.clima === 'sequia' || world.catastrofe?.tipo === 'sequia';
+        return water + (res(id).comida * 0.1) + memoryBonus(animal, 'beber', id) + (drought && id.startsWith('rio') ? 20 : 0);
+      });
     case 'dormir':
       return bestLocation(world, animal, ['cueva', 'cueva2', 'aldea', 'aldea2', 'bosque'] as LocationId[], (id) => {
         const shelter = id.includes('cueva') ? 60 : id.includes('aldea') ? 45 : 20;
         const safety = (1 - LOCATIONS[id].riesgo) * 30;
-        return shelter + safety + res(id).medicina * 0.2;
+        const crowd = (world.animales.filter((a) => a.viva && a.ubicacion === id).length) * -1.5;
+        return shelter + safety + res(id).medicina * 0.2 + crowd + memoryBonus(animal, 'dormir', id);
       });
     case 'descansar':
-      if (animal.salud.vida < 45 || animal.salud.heridas > 30) return bestLocation(world, animal, ['cueva', 'cueva2', 'aldea', 'aldea2'] as LocationId[], (id) => (id.includes('cueva') ? 40 : 30));
+      if (animal.salud.vida < 45 || animal.salud.heridas > 30) return bestLocation(world, animal, ['cueva', 'cueva2', 'aldea', 'aldea2'] as LocationId[], (id) => (id.includes('cueva') ? 40 : 30) + memoryBonus(animal, 'dormir', id));
       return animal.ubicacion;
     case 'recolectar':
       return bestLocation(world, animal, LOCATION_LIST.map((l) => l.id), (id) => {
         const r = res(id);
-        return r.comida * 0.8 + r.materiales * 1.2 + (id === 'bosque' || id === 'bosque2' || id === 'pradera' ? 12 : 0);
+        return r.comida * 0.8 + r.materiales * 1.2 + (id === 'bosque' || id === 'bosque2' || id === 'pradera' ? 12 : 0) + memoryBonus(animal, 'comer', id) * 0.3;
       });
     case 'cazar':
       return bestLocation(world, animal, ['caza', 'caza2', 'pradera', 'pradera2', 'bosque'] as LocationId[], (id) => {
@@ -120,7 +127,7 @@ function actionLocationCore(world: World, animal: Animal, action: SimActionId, t
     case 'intercambiar':
       return 'mercado';
     case 'esconderse':
-      return bestLocation(world, animal, ['cueva', 'cueva2', 'bosque', 'bosque2'] as LocationId[], (id) => (id.includes('cueva') ? 50 : 25));
+      return bestLocation(world, animal, ['cueva', 'cueva2', 'bosque', 'bosque2'] as LocationId[], (id) => (id.includes('cueva') ? 50 : 25) + (1 - LOCATIONS[id].riesgo) * 20 + memoryBonus(animal, 'esconderse', id));
     case 'defender':
       return animal.ubicacion === 'caza' || animal.ubicacion === 'aldea' || animal.ubicacion === 'aldea2' ? animal.ubicacion : 'aldea';
     case 'pedir_ayuda':
@@ -139,10 +146,22 @@ function actionLocationCore(world: World, animal: Animal, action: SimActionId, t
           .map((m) => (m as unknown as { ubicacion?: LocationId }).ubicacion)
           .filter((v): v is LocationId => typeof v === 'string'),
       );
+      const allyFood = new Map<LocationId, number>();
+      for (const o of world.animales) {
+        if (!o.viva || o.id === animal.id) continue;
+        const rel = animal.relaciones[o.id];
+        const trust = (rel?.confianza ?? 0) + (rel?.afecto ?? 0);
+        if (trust < 5 && o.ubicacion !== animal.ubicacion) continue;
+        const hasFoodMemory = o.memoria.slice(-6).some((m) => (m.tipo === 'comida_lugar' || m.tipo === 'agua_lugar') && (m.impacto ?? 0) > 0);
+        if (hasFoodMemory || o.inventario.comida > 1) allyFood.set(o.ubicacion, (allyFood.get(o.ubicacion) ?? 0) + 6);
+      }
       return bestLocation(world, animal, LOCATION_LIST.map((l) => l.id), (id) => {
         const r = res(id);
         const novelty = visited.has(id) ? 0 : 30;
-        return novelty + r.comida * 0.3 + r.materiales * 0.2 + (1 - LOCATIONS[id].riesgo) * 15;
+        const socialCue = allyFood.get(id) ?? 0;
+        const needWater = animal.necesidades.sed > 60 ? (id.startsWith('rio') ? 25 : 0) : 0;
+        const needFood = animal.necesidades.hambre > 60 ? r.comida * 0.5 : r.comida * 0.2;
+        return novelty + needFood + r.materiales * 0.15 + (1 - LOCATIONS[id].riesgo) * 15 + socialCue + needWater + memoryBonus(animal, 'comer', id) * 0.2;
       });
     }
     case 'deambular':

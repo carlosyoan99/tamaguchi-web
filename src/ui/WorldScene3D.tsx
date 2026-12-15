@@ -488,6 +488,8 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     for (let i = 0; i < 28; i++) {
       const x = (hillRand() - 0.5) * 60;
       const z = (hillRand() - 0.5) * 44;
+      const nearLoc = Object.values(LOCATION_VECTOR).some((v) => Math.hypot(v.x - x, v.z - z) < 3.2);
+      if (nearLoc) continue;
       const hill = new THREE.Mesh(
         new THREE.ConeGeometry(1.0 + hillRand() * 1.0, 0.8 + hillRand() * 0.9, 5),
         hillMaterial,
@@ -499,7 +501,7 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     }
 
     // Caminos como sendero de pasto seco (sin líneas).
-    const pathMat = new THREE.MeshStandardMaterial({ color: 0xc8b07a, roughness: 1, metalness: 0, transparent: true, opacity: 0.78 });
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0x9f9a62, roughness: 1, metalness: 0, transparent: true, opacity: 0.28 });
     for (const [a, b] of EDGES) {
       const from = LOCATION_VECTOR[a];
       const to = LOCATION_VECTOR[b];
@@ -509,13 +511,13 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
         const t = i / steps;
         const x = from.x + (to.x - from.x) * t + Math.sin(i * 1.7) * 0.18;
         const z = from.z + (to.z - from.z) * t + Math.cos(i * 1.3) * 0.18;
-        const dot = new THREE.Mesh(new THREE.CircleGeometry(0.28 + (i % 3) * 0.05, 7), pathMat);
+        const dot = new THREE.Mesh(new THREE.CircleGeometry(0.34 + (i % 3) * 0.06, 7), pathMat);
         dot.rotation.x = -Math.PI / 2;
         dot.position.set(x, terrainHeight(x, z) + 0.025, z);
         dot.receiveShadow = true;
         scene.add(dot);
         if (i % 2 === 0) {
-          const blade = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.22, 4), new THREE.MeshStandardMaterial({ color: 0xbfa86b, roughness: 1 }));
+          const blade = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.18, 4), new THREE.MeshStandardMaterial({ color: 0x8f9a58, roughness: 1, transparent: true, opacity: 0.45 }));
           blade.position.set(x + 0.08, terrainHeight(x, z) + 0.11, z - 0.05);
           scene.add(blade);
         }
@@ -753,17 +755,20 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
         registerDecor(reed, 30);
       }
     }
-    // Cordillera lejana: montañas con cumbre nevada.
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + 0.3;
-      const mx = Math.cos(a) * (24 + decorRand() * 2.2);
-      const mz = Math.sin(a) * (18 + decorRand() * 2.0);
+    // Montañas lejanas en perímetro rectangular (fuera del área jugable).
+    const mountainRand = seededRandom(world.seed ^ 0x77dd);
+    const mountainSpots: Array<[number, number]> = [];
+    for (let i = 0; i < 10; i++) mountainSpots.push([-38 + i * 8.5, -31 - mountainRand() * 3]);
+    for (let i = 0; i < 10; i++) mountainSpots.push([-38 + i * 8.5,  31 + mountainRand() * 3]);
+    for (let i = 0; i < 6; i++) mountainSpots.push([-40 - mountainRand() * 3, -24 + i * 10]);
+    for (let i = 0; i < 6; i++) mountainSpots.push([ 40 + mountainRand() * 3, -24 + i * 10]);
+    for (const [mx, mz] of mountainSpots) {
       addMountain(
         scene,
-        mx,
-        mz,
-        4.0 + decorRand() * 3.2,
-        1.8 + decorRand() * 1.1,
+        mx + (mountainRand() - 0.5) * 1.5,
+        mz + (mountainRand() - 0.5) * 1.5,
+        4.0 + mountainRand() * 3.2,
+        1.8 + mountainRand() * 1.1,
         mountainMat,
         snowMat,
       );
@@ -1072,6 +1077,22 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
           while (delta < -Math.PI) delta += Math.PI * 2;
           group.rotation.y += delta * Math.min(1, dt * 10);
         }
+        // Separación visual simple para evitar que se atraviesen entre sí.
+        for (const [otherId, other] of views) {
+          if (otherId === id || dying.has(otherId)) continue;
+          const ox = group.position.x - other.group.position.x;
+          const oz = group.position.z - other.group.position.z;
+          const dd = Math.hypot(ox, oz);
+          const minD = 0.62;
+          if (dd > 0.001 && dd < minD) {
+            const push = (minD - dd) * 0.25;
+            group.position.x += (ox / dd) * push;
+            group.position.z += (oz / dd) * push;
+          }
+        }
+        // Límite de valla visual.
+        group.position.x = Math.max(-33.2, Math.min(33.2, group.position.x));
+        group.position.z = Math.max(-25.2, Math.min(25.2, group.position.z));
         const bob = moving ? Math.abs(Math.sin(t * 9 + hash(id) * 6)) * 0.085 : Math.sin(t * 1.4 + hash(id) * 6) * 0.022;
         group.position.y = terrainHeight(group.position.x, group.position.z) + 0.32 + bob;
         // LOD por distancia 3D. Seleccionados y seguidos siempre en LOD 0.
