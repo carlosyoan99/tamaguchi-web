@@ -3,12 +3,16 @@
 Simulación local de animales en 3D. No hay backend, LLM ni telemetría. Tú eres
 administrador y observador: los animales deciden solos con IA de utilidad.
 
-Estado actual: **v1.4.0** (línea Mundo 3D).
+Estado actual: **v1.4.1** (línea Mundo 3D).
 
 ## Qué incluye
 
-- 24 animales iniciales, 8 especies y 15 locaciones.
-- IA de utilidad, relaciones, roles, salud, enseñanza, parejas, embarazo y genética.
+- 100 animales iniciales (configurable), 8 especies y 15 locaciones.
+- IA de utilidad + red neuronal + aprendizaje (feedback/TD), decisiones explicables.
+- Memoria episódica (qué/dónde/resultado), planificación por objetivos y replanificación ante fallos/emergencias.
+- Recursos dinámicos por zona: comida, agua, vegetación, materiales y medicina (regeneran y se agotan).
+- Adaptación por clima/bioma/rasgos, herencia visible (genes/fenotipo/cerebro) y evolución con métricas.
+- Señales locales de comida/peligro y aprendizaje por observación social.
 - Contratos tipados `Snapshot`, `Intent`, `PublicState` y `Command`.
 - Percepción 3D con vista, oído y olfato. La vista usa línea de visión.
 - Navmesh 3D con coste por pendiente, agua, vuelo y saltos.
@@ -95,5 +99,5 @@ docs/       diseño, guías, versiones y changelog
 
 - [`docs/README.md`](docs/README.md) — índice de documentación.
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — historial de versiones.
-- [`docs/versions/1.4.0.md`](docs/versions/1.4.0.md) — notas de la versión actual.
+- [`docs/versions/1.4.1.md`](docs/versions/1.4.0.md) — notas de la versión actual.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — roadmap y estado por versión.

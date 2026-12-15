@@ -212,7 +212,22 @@ export function deserializeWorld(raw: string): World | null {
       animal.relaciones = sanitizeNumberMap(animal.relaciones, -100, 100, 500);
       animal.viva = animal.viva !== false;
       animal.parejaId = typeof animal.parejaId === 'string' ? animal.parejaId : null;
-      animal.memoria = Array.isArray(animal.memoria) ? animal.memoria.slice(-64) : [];
+      const rawMem = Array.isArray(animal.memoria) ? animal.memoria : [];
+      animal.memoria = rawMem.slice(-64).map((m: unknown) => {
+        const mm = asObject(m) ?? {};
+        const tipo = typeof mm.tipo === 'string' ? mm.tipo.slice(0, 40) : 'evento';
+        const texto = typeof mm.texto === 'string' ? mm.texto.slice(0, 160) : '';
+        const impacto = safeNum(mm.impacto, 0, -100, 100);
+        const dia = safeNum(mm.dia, world.dia ?? 1, 0, 999999);
+        const out: any = { dia, tipo, texto, impacto };
+        if (typeof mm.conId === 'string') out.conId = mm.conId;
+        if (typeof mm.ubicacion === 'string' && isLocationId(mm.ubicacion)) out.ubicacion = mm.ubicacion;
+        if (typeof mm.donde === 'string' && isLocationId(mm.donde)) out.donde = mm.donde;
+        if (typeof mm.que === 'string') out.que = mm.que.slice(0, 40);
+        if (mm.resultado === 'exito' || mm.resultado === 'fallo' || mm.resultado === 'peligro' || mm.resultado === 'neutral') out.resultado = mm.resultado;
+        if (typeof mm.minuto === 'number') out.minuto = safeNum(mm.minuto, 0, 0, 2000000);
+        return out;
+      });
       animal.hijosIds = sanitizeStringArray(animal.hijosIds, 200);
       animal.padresIds = sanitizeStringArray(animal.padresIds, 2);
       animal.cromosomas = Array.isArray(animal.cromosomas) ? animal.cromosomas.slice(0, 32) : [];

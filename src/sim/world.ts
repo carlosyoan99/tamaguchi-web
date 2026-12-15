@@ -1268,13 +1268,15 @@ function socialLearningTarget(world: World, animal: Animal): { location: Locatio
   const hungry = animal.necesidades.hambre > 60;
   const thirsty = animal.necesidades.sed > 60;
   if (!hungry && !thirsty) return null;
-  for (const o of world.animales) {
-    if (!o.viva || o.id === animal.id) continue;
+  // Escaneo barato: misma ubicación primero, luego conocidos (máx 40).
+  const pool = world.animales.filter((o) => o.viva && o.id !== animal.id);
+  const ordered = [
+    ...pool.filter((o) => o.ubicacion === animal.ubicacion),
+    ...pool.filter((o) => o.ubicacion !== animal.ubicacion && ((animal.relaciones[o.id]?.confianza ?? 0) > 10 || (animal.relaciones[o.id]?.familiaridad ?? 0) > 15)),
+  ].slice(0, 40);
+  for (const o of ordered) {
     const same = o.ubicacion === animal.ubicacion;
-    const rel = animal.relaciones[o.id];
-    const known = same || (rel && (rel.confianza > 10 || rel.familiaridad > 15 || rel.afecto > 10));
-    if (!known) continue;
-    const mem = [...o.memoria].reverse().find((m) => (thirsty ? (m.tipo==='agua_lugar'||m.tipo==='agua') : (m.tipo==='comida_lugar'||m.tipo==='comida')) && (m.impacto ?? 0) > 0 && m.ubicacion);
+    const mem = [...o.memoria].slice(-12).reverse().find((m) => (thirsty ? (m.tipo==='agua_lugar'||m.tipo==='agua') : (m.tipo==='comida_lugar'||m.tipo==='comida')) && (m.impacto ?? 0) > 0 && m.ubicacion);
     if (mem?.ubicacion) return { location: mem.ubicacion, name: o.nombre, id: o.id, kind: thirsty ? 'agua' : 'comida' };
     if (same && ((hungry && o.inventario.comida > 1) || (thirsty && (o.ubicacion.startsWith('rio'))))) {
       return { location: o.ubicacion, name: o.nombre, id: o.id, kind: thirsty ? 'agua' : 'comida' };

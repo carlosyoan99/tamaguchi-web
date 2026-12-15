@@ -182,6 +182,8 @@ function LocationPanel({
       </div>
       <div className="world-resource-grid">
         <Bar label="Comida" value={(world.recursosUbicacion?.[loc.id]?.comida) ?? loc.recursos.comida} />
+        <Bar label="Agua" value={(world.recursosUbicacion?.[loc.id] as any)?.agua ?? (loc.id.startsWith('rio') ? 100 : 30)} />
+        <Bar label="Vegetación" value={(world.recursosUbicacion?.[loc.id] as any)?.vegetacion ?? 30} />
         <Bar label="Materiales" value={(world.recursosUbicacion?.[loc.id]?.materiales) ?? loc.recursos.materiales} />
         <Bar label="Medicina" value={(world.recursosUbicacion?.[loc.id]?.medicina) ?? loc.recursos.medicina} />
       </div>

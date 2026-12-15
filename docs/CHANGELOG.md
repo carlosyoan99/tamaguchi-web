@@ -2,6 +2,23 @@
 
 Formato basado en Keep a Changelog. Versionado SemVer con pre-releases `0.x.y`.
 
+## [1.4.1] — 2026-06-10
+
+Auditoría y endurecimiento.
+
+### Añadido
+- Tests específicos para agua/vegetación, replanificación, señales, memoria episódica, observación social y balance inicial.
+- UI de zona: Agua y Vegetación.
+
+### Cambiado
+- Saneo profundo de memoria episódica en guardados.
+- Límite de escaneo en observación social (rendimiento).
+- README actualizado con sistemas nuevos.
+
+### Verificación
+- `npm run build` OK.
+- `npm test` OK (11 archivos, 82 tests).
+
 ## [1.4.0] — 2026-06-10
 
 Supervivencia, adaptación y evolución visible (fases A-C completas funcionales).
