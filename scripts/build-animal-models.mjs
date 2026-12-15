@@ -229,6 +229,8 @@ function buildAnimal(config) {
       head.add(mesh(new THREE.ConeGeometry(0.045, 0.11, 4), noseMat, 'nose', [0, config.nose.y, config.nose.z], [Math.PI / 2, 0, 0]));
     } else {
       head.add(mesh(new THREE.IcosahedronGeometry(config.nose.r, 1), noseMat, 'nose', [0, config.nose.y, config.nose.z]));
+      // hocico/boca para lectura más clara de la especie
+      head.add(mesh(new THREE.SphereGeometry(config.nose.r * 1.6, 6, 5), snoutMat, 'mouth', [0, config.nose.y - config.nose.r * 1.2, config.nose.z - config.nose.r * 0.8], [0,0,0], [1.4, 0.7, 1]));
     }
   }
 
@@ -285,7 +287,8 @@ function buildAnimal(config) {
     const leg = group(name, [lx, config.legLength, lz]);
     root.add(leg);
     leg.add(mesh(new THREE.CylinderGeometry(0.055, 0.05, config.legLength, 5), legMat, `${name}_mesh`, [0, -config.legLength * 0.5, 0]));
-    leg.add(mesh(new THREE.SphereGeometry(0.065, 5, 4), legMat, `${name}_paw`, [0, -config.legLength + 0.04, 0.02], [0, 0, 0], [1, 0.55, 1.3]));
+    leg.add(mesh(new THREE.SphereGeometry(0.075, 6, 5), legMat, `${name}_paw`, [0, -config.legLength + 0.04, 0.03], [0, 0, 0], [1.1, 0.55, 1.4]));
+    leg.add(mesh(new THREE.SphereGeometry(0.035, 5, 4), makeMaterial(config.noseColor || 0x5a4a3e, 0.8), `${name}_pad`, [0, -config.legLength + 0.02, 0.09], [0,0,0], [1.2,0.4,0.8]));
   });
 
   // wings anchored at shoulder and overlapping the body (not floating)

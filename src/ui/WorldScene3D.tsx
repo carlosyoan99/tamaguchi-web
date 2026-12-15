@@ -5,6 +5,7 @@ import { LOCATIONS, SPECIES, SPECIES_LIST } from '../sim/catalog';
 import { playSpeciesSound } from './worldSound';
 import type { Animal, LocationId, SpeciesId, World } from '../sim/types';
 import { MAP_SCALE, configureTerrain, seededRandom, terrainHeight as baseTerrainHeight } from '../sim/map3d';
+import { resolveCollisions2D, type Obstacle } from '../sim/collision';
 import { animalLodLevel } from './3d/AnimalLOD';
 import {
   applyAnimalLod,
@@ -825,7 +826,12 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
 
     const animalsGroup = new THREE.Group();
     scene.add(animalsGroup);
-    const obstacles: Array<{x:number;z:number;r:number}> = [];
+    const obstacles: Obstacle[] = [];
+    // Valla como colisionador de caja hueca (4 segmentos).
+    obstacles.push({ kind: 'box', x: -33.6, z: 0, hw: 0.3, hd: 26.5 });
+    obstacles.push({ kind: 'box', x:  33.6, z: 0, hw: 0.3, hd: 26.5 });
+    obstacles.push({ kind: 'box', x: 0, z: -25.6, hw: 34.5, hd: 0.3 });
+    obstacles.push({ kind: 'box', x: 0, z:  25.6, hw: 34.5, hd: 0.3 });
     // Instancing para animales lejanos: un mesh por especie.
     const farGeometry = new THREE.SphereGeometry(0.22, 6, 6);
     const instancedBySpecies = new Map<SpeciesId, THREE.InstancedMesh>();
@@ -1109,40 +1115,26 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
           while (delta < -Math.PI) delta += Math.PI * 2;
           group.rotation.y += delta * Math.min(1, dt * 10);
         }
-        // Separación visual simple para evitar que se atraviesen entre sí.
-        for (const [otherId, other] of views) {
-          if (otherId === id || dying.has(otherId)) continue;
-          const ox = group.position.x - other.group.position.x;
-          const oz = group.position.z - other.group.position.z;
-          const dd = Math.hypot(ox, oz);
-          const minD = 0.72;
-          if (dd > 0.001 && dd < minD) {
-            const push = (minD - dd) * 0.35;
-            group.position.x += (ox / dd) * push;
-            group.position.z += (oz / dd) * push;
-          } else if (dd <= 0.001) {
-            group.position.x += 0.05;
-          }
-        }
-        // Colisión con objetos/props (árboles, rocas, construcciones).
-        for (const ob of obstacles) {
-          const ox = group.position.x - ob.x;
-          const oz = group.position.z - ob.z;
-          const dd = Math.hypot(ox, oz);
-          const minD = ob.r + 0.45;
-          if (dd < minD) {
-            if (dd > 0.001) {
-              const push = (minD - dd);
+        // Colisión estable: separación entre animales + resolver 2D (círculos/cajas) + valla.
+        for (let iter = 0; iter < 2; iter++) {
+          for (const [otherId, other] of views) {
+            if (otherId === id || dying.has(otherId)) continue;
+            const ox = group.position.x - other.group.position.x;
+            const oz = group.position.z - other.group.position.z;
+            const dd = Math.hypot(ox, oz);
+            const minD = 0.8;
+            if (dd > 0.001 && dd < minD) {
+              const push = (minD - dd) * 0.32;
               group.position.x += (ox / dd) * push;
               group.position.z += (oz / dd) * push;
-            } else {
-              group.position.x += minD;
+            } else if (dd <= 0.001) {
+              group.position.x += 0.03;
             }
           }
+          const solved = resolveCollisions2D(group.position, obstacles, 0.5, { minX: -32.6, maxX: 32.6, minZ: -24.6, maxZ: 24.6 }, 2);
+          group.position.x = solved.x;
+          group.position.z = solved.z;
         }
-        // Límite de valla visual.
-        group.position.x = Math.max(-33.0, Math.min(33.0, group.position.x));
-        group.position.z = Math.max(-25.0, Math.min(25.0, group.position.z));
         const bob = moving ? Math.abs(Math.sin(t * 9 + hash(id) * 6)) * 0.085 : Math.sin(t * 1.4 + hash(id) * 6) * 0.022;
         group.position.y = terrainHeight(group.position.x, group.position.z) + 0.32 + bob;
         // LOD por distancia 3D. Seleccionados y seguidos siempre en LOD 0.

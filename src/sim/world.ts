@@ -446,6 +446,20 @@ function nearest(_world: World, animal: Animal, candidates: Animal[]): Animal | 
   })[0];
 }
 
+function biomeFitness(world: World, animal: Animal): number {
+  const biome = biomeForLocation(animal.ubicacion);
+  const clima = world.reglas.clima;
+  const res = animal.genes.resistencia / 100;
+  const vel = animal.genes.velocidad / 100;
+  const salud = animal.genes.salud / 100;
+  const size = animal.fenotipo?.escala ?? 1;
+  let score = res * 0.35 + salud * 0.25 + vel * 0.15 + (animal.aprendizaje?.fitness ?? 0) * 0.25;
+  if (biome.id === 'montana' || biome.id === 'taiga' || clima === 'frio' || clima === 'nieve') score += (res * 0.2 + Math.max(0, size - 1) * 0.1);
+  if (biome.id === 'sabana' || clima === 'sequia' || clima === 'ola_calor') score += (res * 0.15 + (1 - Math.abs(size - 1)) * 0.05);
+  if (biome.id === 'humedal' || biome.id === 'bosque-templado') score += (salud * 0.1 + vel * 0.05);
+  return Math.max(0, Math.min(2, score));
+}
+
 function findMate(world: World, animal: Animal): Animal | null {
   if (!isAdult(animal) || animal.salud.embarazoDias > 0) return null;
   const candidates = living(world).filter(
@@ -456,7 +470,17 @@ function findMate(world: World, animal: Animal): Animal | null {
       other.salud.embarazoDias === 0 &&
       !isRelated(animal, other),
   );
-  return nearest(world, animal, candidates);
+  if (!candidates.length) return null;
+  // Selección por aptitud al bioma actual + cercanía.
+  const here = animal.ubicacion;
+  candidates.sort((a,b) => {
+    const da = Math.abs((LOCATIONS[here].x ?? 0) - (LOCATIONS[a.ubicacion].x ?? 0)) + Math.abs((LOCATIONS[here].y ?? 0) - (LOCATIONS[a.ubicacion].y ?? 0));
+    const db = Math.abs((LOCATIONS[here].x ?? 0) - (LOCATIONS[b.ubicacion].x ?? 0)) + Math.abs((LOCATIONS[here].y ?? 0) - (LOCATIONS[b.ubicacion].y ?? 0));
+    const sa = biomeFitness(world, a) + (a.ubicacion === here ? 0.2 : 0) - da * 0.01;
+    const sb = biomeFitness(world, b) + (b.ubicacion === here ? 0.2 : 0) - db * 0.01;
+    return sb - sa;
+  });
+  return candidates[0] ?? null;
 }
 
 function findInjured(world: World, animal: Animal): Animal | null {
@@ -1264,11 +1288,46 @@ function survivalOverride(world: World, animal: Animal): Candidate | null {
   return null;
 }
 
-function socialLearningTarget(world: World, animal: Animal): { location: LocationId; name: string; id: string; kind: 'comida'|'agua' } | null {
+function leaderScore(_world: World, a: Animal): number {
+  const fit = a.aprendizaje?.fitness ?? 0;
+  const surv = a.salud.vida / 100;
+  const res = (100 - a.necesidades.hambre - a.necesidades.sed) / 200;
+  const social = (a.reputacion + 100) / 200;
+  const age = a.stage === 'adulto' ? 0.15 : a.stage === 'anciano' ? 0.05 : 0;
+  return fit * 0.35 + surv * 0.25 + Math.max(0, res) * 0.2 + Math.max(0, social) * 0.1 + age;
+}
+
+function pickLeader(world: World, animal: Animal): Animal | null {
+  const pool = world.animales.filter((o) => o.viva && o.id !== animal.id && o.especie === animal.especie);
+  let best: Animal | null = null;
+  let bestScore = -Infinity;
+  for (const o of pool) {
+    const rel = animal.relaciones[o.id];
+    const known = o.ubicacion === animal.ubicacion || (rel && (rel.confianza > 5 || rel.familiaridad > 10 || rel.afecto > 5));
+    if (!known) continue;
+    const s = leaderScore(world, o) + (o.ubicacion === animal.ubicacion ? 0.1 : 0);
+    if (s > bestScore) { bestScore = s; best = o; }
+  }
+  return best;
+}
+
+function socialLearningTarget(world: World, animal: Animal): { location: LocationId; name: string; id: string; kind: 'comida'|'agua'; leaderId?: string; imitateAction?: SimActionId } | null {
   const hungry = animal.necesidades.hambre > 60;
   const thirsty = animal.necesidades.sed > 60;
   if (!hungry && !thirsty) return null;
-  // Escaneo barato: misma ubicación primero, luego conocidos (máx 40).
+  // Observación explícita: seguir líder exitoso del mismo grupo/especie.
+  const leader = pickLeader(world, animal);
+  if (leader) {
+    const mem = [...leader.memoria].slice(-16).reverse().find((m) => (thirsty ? (m.tipo==='agua_lugar'||m.tipo==='agua') : (m.tipo==='comida_lugar'||m.tipo==='comida' || m.tipo==='caza')) && (m.impacto ?? 0) > 0 && m.ubicacion);
+    if (mem?.ubicacion) {
+      const imitateAction = (mem.tipo === 'caza' ? 'cazar' : thirsty ? 'beber' : 'comer') as SimActionId;
+      return { location: mem.ubicacion, name: leader.nombre, id: leader.id, kind: thirsty ? 'agua' : 'comida', leaderId: leader.id, imitateAction };
+    }
+    if (leader.ubicacion === animal.ubicacion && ((hungry && leader.inventario.comida > 1) || (thirsty && leader.ubicacion.startsWith('rio')))) {
+      return { location: leader.ubicacion, name: leader.nombre, id: leader.id, kind: thirsty ? 'agua' : 'comida', leaderId: leader.id, imitateAction: thirsty ? 'beber' : 'comer' };
+    }
+  }
+  // Fallback: cualquier conocido cercano.
   const pool = world.animales.filter((o) => o.viva && o.id !== animal.id);
   const ordered = [
     ...pool.filter((o) => o.ubicacion === animal.ubicacion),
@@ -1286,16 +1345,26 @@ function socialLearningTarget(world: World, animal: Animal): { location: Locatio
 }
 
 function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
-  // Aprendizaje social por observación: seguir a individuo exitoso.
-  const social = socialLearningTarget(world, animal);
-  if (social && animal.ubicacion !== social.location && rng() < 0.35) {
-    const action: SimActionId = social.kind === 'agua' ? 'beber' : 'comer';
-    remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Siguió la pista de ${social.name} hacia ${social.location} para ${social.kind}.`, impacto: 2, ubicacion: animal.ubicacion, donde: social.location, resultado: 'exito', que: 'observar' });
-    animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `observación: siguió a ${social.name}`, puntuaciones: [{ accion: action, score: 900 }] };
+  const forced = survivalOverride(world, animal);
+  // Aprendizaje social por observación: seguir a líder/exitoso e imitar conducta (si no hay emergencia extrema).
+  const social = !forced ? socialLearningTarget(world, animal) : null;
+  if (social && rng() < 0.45) {
+    const action: SimActionId = social.imitateAction ?? (social.kind === 'agua' ? 'beber' : 'comer');
+    if (social.id) {
+      updateRel(animal, world.animales.find((x) => x.id === social.id) ?? animal, { confianza: 1, familiaridad: 1, afecto: 0.5 });
+    }
+    if (animal.ubicacion !== social.location) {
+      remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Siguió a ${social.name} hacia ${social.location} para ${social.kind} (imitación).`, impacto: 2, ubicacion: animal.ubicacion, donde: social.location, resultado: 'exito', que: 'seguir_lider' });
+      animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `seguimiento/imitación: ${social.name}`, puntuaciones: [{ accion: action, score: 920 }] };
+      startAction(world, animal, action, null);
+      return;
+    }
+    // Misma ubicación: imitar acción exitosa del líder.
+    remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Imitó a ${social.name} haciendo ${action} en ${animal.ubicacion}.`, impacto: 1, ubicacion: animal.ubicacion, resultado: 'exito', que: 'imitar' });
+    animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `imitación: ${social.name}`, puntuaciones: [{ accion: action, score: 910 }] };
     startAction(world, animal, action, null);
     return;
   }
-  const forced = survivalOverride(world, animal);
   const decision = forced ?? chooseAction(world, animal, rng, perceptionIndex);
   const inputs = brainInputsFor(world, animal, perceptionIndex);
   const actionIndex = BRAIN_OUTPUTS.indexOf(decision.action as (typeof BRAIN_OUTPUTS)[number]);
@@ -1673,6 +1742,15 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
           if (!a.viva && a.causaMuerte) causas[a.causaMuerte] = (causas[a.causaMuerte] ?? 0) + 1;
         }
         const deathsTotal = Object.values(causas).reduce((s,n)=>s+n,0);
+        const porBioma: Record<string, number> = {};
+        const linajeCuenta: Record<string, number> = {};
+        for (const a of vivos) {
+          const b = biomeForLocation(a.ubicacion).id;
+          porBioma[b] = (porBioma[b] ?? 0) + 1;
+          const lin = a.linaje ?? a.especie;
+          linajeCuenta[lin] = (linajeCuenta[lin] ?? 0) + 1;
+        }
+        const linajeTop = Object.entries(linajeCuenta).sort((a,b)=>b[1]-a[1])[0]?.[0];
         world.evolucionStats = [...(world.evolucionStats ?? []).slice(-59), {
           dia: world.dia,
           generacion: gen,
@@ -1682,7 +1760,9 @@ export function tickWorld(world: World, minutes: number, foco?: LocationId): Tic
           vivos: vivos.length,
           tamanoPromedio: avg((a)=>a.fenotipo?.escala ?? 1),
           causas,
-        }];
+          porBioma,
+          linajeTop,
+        } as any];
       }
     }
     const absoluteMinute = world.dia * 1440 + world.minuto;

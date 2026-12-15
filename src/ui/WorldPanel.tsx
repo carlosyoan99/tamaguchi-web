@@ -1125,6 +1125,8 @@ export function WorldPanel() {
               <p>Evolución reciente: {evo.length ? evo.slice(-6).map((e)=>`D${e.dia ?? '?'} gen ${e.generacion} vivos ${e.vivos ?? '?'} nac ${e.nacimientos ?? 0}`).join(' | ') : 'sin snapshots aún (avanza días)'}</p>
               {evo.length > 1 && <p>Tendencia: {evo.slice(-5).map((e)=>`D${e.dia ?? '?'}:${e.vivos ?? '?'}v/${e.muertes ?? 0}m`).join(' → ')}</p>}
               {last?.genesPromedio && <p>Genes promedio (último): vel {last.genesPromedio.velocidad.toFixed(1)} · res {last.genesPromedio.resistencia.toFixed(1)} · fuerza {last.genesPromedio.fuerza.toFixed(1)} · tam { (last.tamanoPromedio ?? 1).toFixed(2)}</p>}
+              {last?.porBioma && <p>Supervivencia por bioma (vivos): {Object.entries(last.porBioma).map(([k,v])=>`${k}: ${v}`).join(' · ')}</p>}
+              {last?.linajeTop && <p>Linaje más exitoso: {last.linajeTop}</p>}
               {evo.length > 0 && <p>Causas (acumuladas): {Object.entries(evo[evo.length-1]?.causas ?? causas).map(([k,v])=>`${k}: ${v}`).join(' · ') || '—'}</p>}
             </div>
           );

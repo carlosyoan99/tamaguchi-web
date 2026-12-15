@@ -267,6 +267,8 @@ export interface World {
     vivos?: number;
     tamanoPromedio?: number;
     causas?: Record<string, number>;
+    porBioma?: Record<string, number>;
+    linajeTop?: string;
   }[];
   animales: Animal[];
   eventos: WorldEvent[];

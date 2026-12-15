@@ -26,7 +26,7 @@
         "drink",
         "death"
       ],
-      "bytes": 116728
+      "bytes": 130924
     },
     "lobo": {
       "file": "lobo.glb",
@@ -41,7 +41,7 @@
         "drink",
         "death"
       ],
-      "bytes": 125408
+      "bytes": 139624
     },
     "ciervo": {
       "file": "ciervo.glb",
@@ -56,7 +56,7 @@
         "drink",
         "death"
       ],
-      "bytes": 126752
+      "bytes": 140960
     },
     "zorro": {
       "file": "zorro.glb",
@@ -71,7 +71,7 @@
         "drink",
         "death"
       ],
-      "bytes": 119644
+      "bytes": 133872
     },
     "castor": {
       "file": "castor.glb",
@@ -86,7 +86,7 @@
         "drink",
         "death"
       ],
-      "bytes": 120672
+      "bytes": 134892
     },
     "buho": {
       "file": "buho.glb",
@@ -101,7 +101,7 @@
         "drink",
         "death"
       ],
-      "bytes": 144864
+      "bytes": 156344
     },
     "mapache": {
       "file": "mapache.glb",
@@ -116,7 +116,7 @@
         "drink",
         "death"
       ],
-      "bytes": 128476
+      "bytes": 142680
     },
     "oso": {
       "file": "oso.glb",
@@ -131,7 +131,7 @@
         "drink",
         "death"
       ],
-      "bytes": 143272
+      "bytes": 157556
     }
   },
   "variants": {
@@ -150,7 +150,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116972
+          "bytes": 131176
         },
         "f": {
           "file": "conejo-cria-f.glb",
@@ -165,7 +165,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116972
+          "bytes": 131176
         }
       },
       "joven": {
@@ -182,7 +182,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116936
+          "bytes": 131140
         },
         "f": {
           "file": "conejo-joven-f.glb",
@@ -197,7 +197,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116988
+          "bytes": 131192
         }
       },
       "adulto": {
@@ -214,7 +214,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116784
+          "bytes": 130980
         },
         "f": {
           "file": "conejo-adulto-f.glb",
@@ -229,7 +229,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116812
+          "bytes": 131008
         }
       },
       "viejo": {
@@ -246,7 +246,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116832
+          "bytes": 131040
         },
         "f": {
           "file": "conejo-viejo-f.glb",
@@ -261,7 +261,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116860
+          "bytes": 131068
         }
       },
       "enfermo": {
@@ -278,7 +278,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116952
+          "bytes": 131160
         },
         "f": {
           "file": "conejo-enfermo-f.glb",
@@ -293,7 +293,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116928
+          "bytes": 131136
         }
       }
     },
@@ -312,7 +312,7 @@
             "drink",
             "death"
           ],
-          "bytes": 125576
+          "bytes": 139852
         },
         "f": {
           "file": "lobo-cria-f.glb",
@@ -327,7 +327,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116920
+          "bytes": 131200
         }
       },
       "joven": {
@@ -344,7 +344,7 @@
             "drink",
             "death"
           ],
-          "bytes": 125632
+          "bytes": 139852
         },
         "f": {
           "file": "lobo-joven-f.glb",
@@ -359,7 +359,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116960
+          "bytes": 131180
         }
       },
       "adulto": {
@@ -376,7 +376,7 @@
             "drink",
             "death"
           ],
-          "bytes": 125432
+          "bytes": 139648
         },
         "f": {
           "file": "lobo-adulto-f.glb",
@@ -391,7 +391,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116796
+          "bytes": 131012
         }
       },
       "viejo": {
@@ -408,7 +408,7 @@
             "drink",
             "death"
           ],
-          "bytes": 125488
+          "bytes": 139712
         },
         "f": {
           "file": "lobo-viejo-f.glb",
@@ -423,7 +423,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116852
+          "bytes": 131076
         }
       },
       "enfermo": {
@@ -440,7 +440,7 @@
             "drink",
             "death"
           ],
-          "bytes": 125560
+          "bytes": 139784
         },
         "f": {
           "file": "lobo-enfermo-f.glb",
@@ -455,7 +455,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116880
+          "bytes": 131104
         }
       }
     },
@@ -474,7 +474,7 @@
             "drink",
             "death"
           ],
-          "bytes": 126820
+          "bytes": 141032
         },
         "f": {
           "file": "ciervo-cria-f.glb",
@@ -489,7 +489,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116848
+          "bytes": 131060
         }
       },
       "joven": {
@@ -506,7 +506,7 @@
             "drink",
             "death"
           ],
-          "bytes": 126816
+          "bytes": 141028
         },
         "f": {
           "file": "ciervo-joven-f.glb",
@@ -521,7 +521,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116824
+          "bytes": 131036
         }
       },
       "adulto": {
@@ -538,7 +538,7 @@
             "drink",
             "death"
           ],
-          "bytes": 126756
+          "bytes": 140964
         },
         "f": {
           "file": "ciervo-adulto-f.glb",
@@ -553,7 +553,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116812
+          "bytes": 131020
         }
       },
       "viejo": {
@@ -570,7 +570,7 @@
             "drink",
             "death"
           ],
-          "bytes": 126764
+          "bytes": 140980
         },
         "f": {
           "file": "ciervo-viejo-f.glb",
@@ -585,7 +585,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116816
+          "bytes": 131032
         }
       },
       "enfermo": {
@@ -602,7 +602,7 @@
             "drink",
             "death"
           ],
-          "bytes": 126800
+          "bytes": 141016
         },
         "f": {
           "file": "ciervo-enfermo-f.glb",
@@ -617,7 +617,7 @@
             "drink",
             "death"
           ],
-          "bytes": 116848
+          "bytes": 131064
         }
       }
     },
@@ -636,7 +636,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119756
+          "bytes": 134044
         },
         "f": {
           "file": "zorro-cria-f.glb",
@@ -651,7 +651,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119760
+          "bytes": 134044
         }
       },
       "joven": {
@@ -668,7 +668,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119816
+          "bytes": 134100
         },
         "f": {
           "file": "zorro-joven-f.glb",
@@ -683,7 +683,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119868
+          "bytes": 134152
         }
       },
       "adulto": {
@@ -700,7 +700,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119700
+          "bytes": 133928
         },
         "f": {
           "file": "zorro-adulto-f.glb",
@@ -715,7 +715,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119728
+          "bytes": 133956
         }
       },
       "viejo": {
@@ -732,7 +732,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119840
+          "bytes": 134124
         },
         "f": {
           "file": "zorro-viejo-f.glb",
@@ -747,7 +747,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119856
+          "bytes": 134140
         }
       },
       "enfermo": {
@@ -764,7 +764,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119900
+          "bytes": 134184
         },
         "f": {
           "file": "zorro-enfermo-f.glb",
@@ -779,7 +779,7 @@
             "drink",
             "death"
           ],
-          "bytes": 119876
+          "bytes": 134160
         }
       }
     },
@@ -798,7 +798,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120824
+          "bytes": 135048
         },
         "f": {
           "file": "castor-cria-f.glb",
@@ -813,7 +813,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120860
+          "bytes": 135084
         }
       },
       "joven": {
@@ -830,7 +830,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120792
+          "bytes": 135016
         },
         "f": {
           "file": "castor-joven-f.glb",
@@ -845,7 +845,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120820
+          "bytes": 135044
         }
       },
       "adulto": {
@@ -862,7 +862,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120692
+          "bytes": 134912
         },
         "f": {
           "file": "castor-adulto-f.glb",
@@ -877,7 +877,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120728
+          "bytes": 134948
         }
       },
       "viejo": {
@@ -894,7 +894,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120784
+          "bytes": 135012
         },
         "f": {
           "file": "castor-viejo-f.glb",
@@ -909,7 +909,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120836
+          "bytes": 135064
         }
       },
       "enfermo": {
@@ -926,7 +926,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120856
+          "bytes": 135084
         },
         "f": {
           "file": "castor-enfermo-f.glb",
@@ -941,7 +941,7 @@
             "drink",
             "death"
           ],
-          "bytes": 120848
+          "bytes": 135076
         }
       }
     },
@@ -960,7 +960,7 @@
             "drink",
             "death"
           ],
-          "bytes": 144940
+          "bytes": 156484
         },
         "f": {
           "file": "buho-cria-f.glb",
@@ -975,7 +975,7 @@
             "drink",
             "death"
           ],
-          "bytes": 145016
+          "bytes": 156560
         }
       },
       "joven": {
@@ -992,7 +992,7 @@
             "drink",
             "death"
           ],
-          "bytes": 145092
+          "bytes": 156576
         },
         "f": {
           "file": "buho-joven-f.glb",
@@ -1007,7 +1007,7 @@
             "drink",
             "death"
           ],
-          "bytes": 145056
+          "bytes": 156540
         }
       },
       "adulto": {
@@ -1024,7 +1024,7 @@
             "drink",
             "death"
           ],
-          "bytes": 144936
+          "bytes": 156416
         },
         "f": {
           "file": "buho-adulto-f.glb",
@@ -1039,7 +1039,7 @@
             "drink",
             "death"
           ],
-          "bytes": 144892
+          "bytes": 156372
         }
       },
       "viejo": {
@@ -1056,7 +1056,7 @@
             "drink",
             "death"
           ],
-          "bytes": 145096
+          "bytes": 156636
         },
         "f": {
           "file": "buho-viejo-f.glb",
@@ -1071,7 +1071,7 @@
             "drink",
             "death"
           ],
-          "bytes": 145076
+          "bytes": 156616
         }
       },
       "enfermo": {
@@ -1088,7 +1088,7 @@
             "drink",
             "death"
           ],
-          "bytes": 145052
+          "bytes": 156536
         },
         "f": {
           "file": "buho-enfermo-f.glb",
@@ -1103,7 +1103,7 @@
             "drink",
             "death"
           ],
-          "bytes": 145056
+          "bytes": 156540
         }
       }
     },
@@ -1122,7 +1122,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128616
+          "bytes": 142828
         },
         "f": {
           "file": "mapache-cria-f.glb",
@@ -1137,7 +1137,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128620
+          "bytes": 142832
         }
       },
       "joven": {
@@ -1154,7 +1154,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128632
+          "bytes": 142844
         },
         "f": {
           "file": "mapache-joven-f.glb",
@@ -1169,7 +1169,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128684
+          "bytes": 142896
         }
       },
       "adulto": {
@@ -1186,7 +1186,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128532
+          "bytes": 142736
         },
         "f": {
           "file": "mapache-adulto-f.glb",
@@ -1201,7 +1201,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128560
+          "bytes": 142764
         }
       },
       "viejo": {
@@ -1218,7 +1218,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128480
+          "bytes": 142696
         },
         "f": {
           "file": "mapache-viejo-f.glb",
@@ -1233,7 +1233,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128504
+          "bytes": 142720
         }
       },
       "enfermo": {
@@ -1250,7 +1250,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128604
+          "bytes": 142820
         },
         "f": {
           "file": "mapache-enfermo-f.glb",
@@ -1265,7 +1265,7 @@
             "drink",
             "death"
           ],
-          "bytes": 128580
+          "bytes": 142796
         }
       }
     },
@@ -1284,7 +1284,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143260
+          "bytes": 157604
         },
         "f": {
           "file": "oso-cria-f.glb",
@@ -1299,7 +1299,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143268
+          "bytes": 157612
         }
       },
       "joven": {
@@ -1316,7 +1316,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143336
+          "bytes": 157628
         },
         "f": {
           "file": "oso-joven-f.glb",
@@ -1331,7 +1331,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143332
+          "bytes": 157620
         }
       },
       "adulto": {
@@ -1348,7 +1348,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143228
+          "bytes": 157512
         },
         "f": {
           "file": "oso-adulto-f.glb",
@@ -1363,7 +1363,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143288
+          "bytes": 157576
         }
       },
       "viejo": {
@@ -1380,7 +1380,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143232
+          "bytes": 157524
         },
         "f": {
           "file": "oso-viejo-f.glb",
@@ -1395,7 +1395,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143244
+          "bytes": 157536
         }
       },
       "enfermo": {
@@ -1412,7 +1412,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143296
+          "bytes": 157588
         },
         "f": {
           "file": "oso-enfermo-f.glb",
@@ -1427,7 +1427,7 @@
             "drink",
             "death"
           ],
-          "bytes": 143256
+          "bytes": 157552
         }
       }
     }
