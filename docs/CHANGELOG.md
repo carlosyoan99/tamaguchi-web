@@ -2,6 +2,19 @@
 
 Formato basado en Keep a Changelog. Versionado SemVer con pre-releases `0.x.y`.
 
+## [1.5.2] — 2026-12-16
+
+### Añadido/Corregido (cierre auditoría v1.5)
+- P3: atribución TD de imitación social (`pendingImitation`), la imitación/seguir líder ahora inicia estado de aprendizaje (TD real), baseline de aprendizaje (`baselineAverageReward`), métrica aprendida vs inicial en evolución.
+- P4: clima regional también en `movement.ts` (sequía/agua por ubicación); auditoría sin usos globales fuera del fallback del helper.
+- P5: sin recálculo de score en decisión forzada; `findMate` prioriza el mismo lugar (menos ordenamientos globales).
+- Reproducción real: impulso de cortejo por estación/bienestar/vínculo/fertilidad; antes el cortejo quedaba sepultado por necesidades básicas y casi no había nacimientos.
+- Fase 5: `tests/sim/fase5-regression.test.ts` con corrida corta local (invariantes, gestación natural y nacimiento con herencia/generación) y corrida pesada opt-in (`FASE5_HEAVY=1`) para GitHub Actions.
+- CI: `.github/workflows/tests.yml` (lint, Vitest, build y E2E Playwright+Firefox) y `.github/workflows/heavy.yml` (Fase 5 multi-semilla semanal/manual).
+- Rendimiento: benchmark 100/200/500/1000 dentro de presupuesto (1000 animales, 60 min simulados: ~86.6 s) y pruebas pesadas B4/C6 separadas con `HEAVY_TESTS=1` (13 pruebas verdes también en local; B4 multi-generación ~482 s).
+- Colisiones 3D: `resolveSceneStep` filtra obstáculos cercanos y resuelve con más iteraciones; el smoke E2E real pasa con 100 animales, 0 penetraciones y 0 fuera de límites.
+- E2E Playwright+Firefox: ejecutado localmente con un Firefox de Playwright ya presente (`PLAYWRIGHT_FIREFOX_EXECUTABLE`) y en CI, donde `npx playwright install firefox` es estable. La descarga directa en la laptop falla por ETIMEDOUT.
+
 ## [1.5.1] — 2026-12-15
 
 ### Corregido/Mejorado (v1.5.1, continuación auditoría)

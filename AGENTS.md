@@ -49,6 +49,8 @@ Antes de dar un cambio por listo, ejecutar al menos `npm run lint`, `npm test` y
 
 - Añade/actualiza tests en `tests/sim/` para bugs de simulación, migración o importación.
 - Prefiere tests deterministas con semillas.
+- Las corridas multi-semilla/multi-día más pesadas se activan con `HEAVY_TESTS=1` y se ejecutan en `.github/workflows/heavy.yml`; no las fuerces en local si la laptop es limitada.
+- El smoke E2E real es `npx playwright test --project=firefox` (CI instala Firefox; en local puedes usar `PLAYWRIGHT_FIREFOX_EXECUTABLE`).
 - Si cambias conteos/estado de docs, actualiza `README.md`, `docs/PRUEBAS.md` y versión correspondiente.
 
 ## Estilo

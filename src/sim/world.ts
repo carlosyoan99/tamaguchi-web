@@ -481,14 +481,15 @@ function biomeFitness(world: World, animal: Animal): number {
 
 function findMate(world: World, animal: Animal): Animal | null {
   if (!isAdult(animal) || animal.salud.embarazoDias > 0) return null;
-  const candidates = living(world).filter(
-    (other) =>
-      other.id !== animal.id &&
-      other.sexo !== animal.sexo &&
-      isAdult(other) &&
-      other.salud.embarazoDias === 0 &&
-      !isRelated(animal, other),
-  );
+  const eligible = (other: Animal) =>
+    other.id !== animal.id &&
+    other.sexo !== animal.sexo &&
+    isAdult(other) &&
+    other.salud.embarazoDias === 0 &&
+    !isRelated(animal, other);
+  // P5: prioriza el mismo lugar para no ordenar todo el mundo en cada decisión.
+  const local = world.animales.filter((other) => other.viva && other.ubicacion === animal.ubicacion && eligible(other));
+  const candidates = local.length ? local : living(world).filter(eligible);
   if (!candidates.length) return null;
   // Selección por aptitud al bioma actual + cercanía.
   const here = animal.ubicacion;
@@ -784,11 +785,25 @@ export function scoreActions(world: World, animal: Animal, perceptionIndex?: Spa
   const mate = targetFor(world, animal, 'cortejar');
   if (mate) {
     const r = rel(animal, mate);
+    // Impulso reproductivo real: la conducta de cortejo compite cuando el bienestar
+    // básico está cubierto, hay vínculo y la estación favorece la cría.
+    const seasonBonus =
+      world.estacion === 'primavera' ? 32 :
+      world.estacion === 'verano' ? 14 :
+      world.estacion === 'otono' ? 4 : -14;
+    const wellbeing =
+      (100 - n.hambre) * 0.32 +
+      (100 - n.sed) * 0.26 +
+      (100 - n.sueno) * 0.12 +
+      h.vida * 0.16;
+    const bond = r.atraccion * 0.6 + r.afecto * 0.3 + r.familiaridad * 0.15;
+    const fertility = animal.genes.fertilidad * 0.22;
+    const room = world.animales.length < 160 ? 10 : 0;
     list.push(
       candidate(
         animal,
         'cortejar',
-        6 + r.atraccion * 0.5 + r.afecto * 0.2 + n.social * 0.25 + (world.reglas.natalidad / 100) * 10,
+        12 + seasonBonus + wellbeing + bond + fertility + (world.reglas.natalidad / 100) * 18 + room,
         mate,
       ),
     );
@@ -1266,6 +1281,14 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     if (harsh > 0 && (action === 'esconderse' || action === 'dormir' || action === 'descansar') && animal.salud.vida > 50) {
       reward += 0.03;
     }
+    // Atribución social (P3): si la acción vino de imitación y salió bien, refuerza.
+    if (learning.pendingImitation && learning.pendingImitation === action && reward > 0) {
+      reward = Math.min(1, reward + 0.05);
+    }
+    if (learning.pendingImitation && learning.pendingImitation === action && reward < 0) {
+      reward = Math.max(-1, reward - 0.02);
+    }
+    learning.pendingImitation = undefined;
     if (!Number.isFinite(reward)) reward = 0;
     reward = Math.max(-1, Math.min(1, reward));
     // Estado siguiente y valor máximo para TD con descuento.
@@ -1301,6 +1324,9 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
     learning.totalUpdates += 1;
     learning.totalReward += reward;
     learning.averageReward = learning.totalReward / Math.max(1, learning.totalUpdates);
+    if (learning.baselineAverageReward === undefined && learning.totalUpdates >= 10) {
+      learning.baselineAverageReward = learning.averageReward;
+    }
     learning.fitness = clamp01(learning.fitness * 0.98 + (reward + 1) * 0.01);
     learning.pending = null;
   }
@@ -1377,6 +1403,28 @@ function socialLearningTarget(world: World, animal: Animal): { location: Locatio
   return null;
 }
 
+function beginLearningFor(world: World, animal: Animal, action: SimActionId, perceptionIndex?: SpatialHashGrid): void {
+  const learning = animal.aprendizaje;
+  if (!learning) return;
+  learning.pending = {
+    inputs: brainInputsFor(world, animal, perceptionIndex),
+    action,
+    actionIndex: BRAIN_OUTPUTS.indexOf(action as (typeof BRAIN_OUTPUTS)[number]),
+    prevNeeds: {
+      hambre: animal.necesidades.hambre,
+      sed: animal.necesidades.sed,
+      sueno: animal.necesidades.sueno,
+      seguridad: animal.necesidades.seguridad,
+      social: animal.necesidades.social,
+    },
+    prevVida: animal.salud.vida,
+    prevHeridas: animal.salud.heridas,
+    elapsedTicks: 0,
+  };
+  // La atribución social se marca explícitamente después de iniciar la acción.
+  learning.pendingImitation = undefined;
+}
+
 function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
   const forced = survivalOverride(world, animal);
   // Aprendizaje social por observación: seguir a líder/exitoso e imitar conducta.
@@ -1398,13 +1446,17 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
     if (animal.ubicacion !== social.location) {
       remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Siguió a ${social.name} hacia ${social.location} para ${social.kind} (imitación).`, impacto: 2, ubicacion: animal.ubicacion, donde: social.location, resultado: 'exito', que: 'seguir_lider' });
       animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `seguimiento/imitación: ${social.name}`, puntuaciones: [{ accion: action, score: 920 }] };
+      beginLearningFor(world, animal, action, perceptionIndex);
       startAction(world, animal, action, null);
+      if (animal.aprendizaje) animal.aprendizaje.pendingImitation = action;
       return;
     }
     // Misma ubicación: imitar acción exitosa del líder.
     remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Imitó a ${social.name} haciendo ${action} en ${animal.ubicacion}.`, impacto: 1, ubicacion: animal.ubicacion, resultado: 'exito', que: 'imitar' });
     animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `imitación: ${social.name}`, puntuaciones: [{ accion: action, score: 910 }] };
+    beginLearningFor(world, animal, action, perceptionIndex);
     startAction(world, animal, action, null);
+    if (animal.aprendizaje) animal.aprendizaje.pendingImitation = action;
     return;
   }
   const scores = forced ? null : scoreActions(world, animal, perceptionIndex);
@@ -1416,25 +1468,7 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
     jittered.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
     decision = jittered[0] ?? { action: 'deambular', target: null, score: 0 };
   }
-  const inputs = brainInputsFor(world, animal, perceptionIndex);
-  const actionIndex = BRAIN_OUTPUTS.indexOf(decision.action as (typeof BRAIN_OUTPUTS)[number]);
-  if (animal.aprendizaje) {
-    animal.aprendizaje.pending = {
-      inputs,
-      action: decision.action,
-      actionIndex,
-      prevNeeds: {
-        hambre: animal.necesidades.hambre,
-        sed: animal.necesidades.sed,
-        sueno: animal.necesidades.sueno,
-        seguridad: animal.necesidades.seguridad,
-        social: animal.necesidades.social,
-      },
-      prevVida: animal.salud.vida,
-      prevHeridas: animal.salud.heridas,
-      elapsedTicks: 0,
-    };
-  }
+  beginLearningFor(world, animal, decision.action, perceptionIndex);
   const topScores = (scores ?? [decision])
     .slice(0, 5)
     .map((c) => ({ accion: c.action, score: Math.round(c.score * 10) / 10 }));
@@ -1816,6 +1850,13 @@ export function tickWorld(world: World, minutes: number, _foco?: LocationId): Ti
           porBioma[b] = total > 0 ? Math.round((alive / total) * 100) : 0;
         }
         const linajeTop = Object.entries(linajeCuenta).sort((a,b)=>b[1]-a[1])[0]?.[0];
+        const withLearning = vivos.filter((a) => (a.aprendizaje?.totalUpdates ?? 0) > 0);
+        const avgReward = withLearning.length > 0 ? withLearning.reduce((s,a)=>s+(a.aprendizaje?.averageReward ?? 0),0)/withLearning.length : 0;
+        const withBaseline = vivos.filter((a) => a.aprendizaje?.baselineAverageReward !== undefined);
+        const baselineAvg = withBaseline.length > 0
+          ? withBaseline.reduce((s,a)=>s+(a.aprendizaje?.baselineAverageReward ?? 0),0)/withBaseline.length
+          : undefined;
+        const mejora = baselineAvg !== undefined ? avgReward - baselineAvg : undefined;
         world.evolucionStats = [...(world.evolucionStats ?? []).slice(-59), {
           dia: world.dia,
           generacion: gen,
@@ -1827,7 +1868,11 @@ export function tickWorld(world: World, minutes: number, _foco?: LocationId): Ti
           causas,
           porBioma,
           linajeTop,
-        } as any];
+          aprendizajePromedio: Math.round(avgReward * 1000) / 1000,
+          conAprendizaje: withLearning.length,
+          aprendizajeBaseline: baselineAvg !== undefined ? Math.round(baselineAvg * 1000) / 1000 : undefined,
+          mejoraAprendizaje: mejora !== undefined ? Math.round(mejora * 1000) / 1000 : undefined,
+        }];
       }
     }
     const absoluteMinute = world.dia * 1440 + world.minuto;

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
+import { HEAVY_TESTS } from './heavy-env';
 import { resolveSceneStep, SCENE_FENCE_OBSTACLES, type Obstacle } from '../../src/sim/collision';
 import { createWorld, tickWorld } from '../../src/sim/world';
 
@@ -66,7 +67,7 @@ describe('final depth', () => {
     expect(total).toBeGreaterThanOrEqual(1);
   }, 180000);
 
-  test('B4 estadística amplia: linaje apto gana en mayoría de semillas/generaciones', () => {
+  test.skipIf(!HEAVY_TESTS)('B4 estadística amplia: linaje apto gana en mayoría de semillas/generaciones', () => {
     let wins = 0; let totalFrio=0; let totalCalor=0;
     const seeds = [11,12,13,14,15,16,17,18,19,20,21,22];
     for (const seed of seeds) {

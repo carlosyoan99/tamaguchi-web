@@ -25,6 +25,10 @@ export interface BrainLearningState {
   memoria: { entradas: number[]; accion: number; recompensa: number; siguiente: number[] }[];
   /** Política de imitación aprendida (C6): conteo de éxito por acción observada. */
   imitacion?: Partial<Record<SimActionId, number>>;
+  /** Marca si la acción pendiente vino de imitación social (atribución TD). */
+  pendingImitation?: SimActionId;
+  /** Baseline para evaluar aprendizaje vs conducta inicial. */
+  baselineAverageReward?: number;
 }
 
 export type SpeciesId =
@@ -271,6 +275,10 @@ export interface World {
     causas?: Record<string, number>;
     porBioma?: Record<string, number>;
     linajeTop?: string;
+    aprendizajePromedio?: number;
+    conAprendizaje?: number;
+    aprendizajeBaseline?: number;
+    mejoraAprendizaje?: number;
   }[];
   animales: Animal[];
   eventos: WorldEvent[];

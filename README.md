@@ -3,7 +3,7 @@
 Simulación local de animales en 3D. No hay backend, LLM ni telemetría. Tú eres
 administrador y observador: los animales deciden solos con IA de utilidad.
 
-Estado actual: **v1.5.1** (línea Mundo 3D).
+Estado actual: **v1.5.2** (línea Mundo 3D).
 
 ## Qué incluye
 
@@ -55,7 +55,18 @@ npm run dev            # servidor de desarrollo
 npm test               # pruebas
 npm run build          # comprueba tipos y construye
 npm run lint           # oxlint
+npx playwright test --project=firefox   # smoke E2E de la escena 3D (requiere Firefox de Playwright)
 ```
+
+## Integración continua
+
+- `.github/workflows/tests.yml`: lint, suite Vitest, build y smoke E2E Playwright+Firefox en cada push/PR.
+  Si la descarga de Firefox falla en tu equipo, reutiliza un binario local:
+  `PLAYWRIGHT_FIREFOX_EXECUTABLE=/ruta/a/firefox npx playwright test --project=firefox`.
+- `.github/workflows/heavy.yml`: corrida pesada semanal o manual (Fase 5 multi-semilla,
+  evidencia B4/C6 multi-semilla y benchmark). Las pruebas pesadas se omiten en local
+  salvo `HEAVY_TESTS=1`; la Fase 5 pesada usa `FASE5_HEAVY=1 FASE5_SEEDS=... FASE5_DAYS=... FASE5_COUNT=...`.
+- `.github/workflows/deploy.yml`: publica en GitHub Pages.
 
 ## Cómo usarlo
 

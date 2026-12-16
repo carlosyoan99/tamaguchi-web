@@ -522,15 +522,15 @@ export function WorldPanel() {
   const [nuevoSexo, setNuevoSexo] = useState<'m' | 'f'>('f');
   const [nuevoNombre, setNuevoNombre] = useState('');
   const [mensaje, setMensaje] = useState<string | null>(null);
-  const applySpeed = (speed: number) => {
+  const [vista, setVista] = useState<'3d' | '2d'>('3d');
+  const applySpeed = useCallback((speed: number) => {
     setSpeed(speed);
     if (speed >= 10) {
       setVista('2d');
       setMensaje('Velocidad alta: vista 2D activada para ahorrar recursos.');
       window.setTimeout(() => setMensaje(null), 2500);
     }
-  };
-  const [vista, setVista] = useState<'3d' | '2d'>('3d');
+  }, [setSpeed]);
   const [seguirCamara, setSeguirCamara] = useState(() => readUiSettings().seguirCamara);
   const [altoContraste, setAltoContraste] = useState(() => readUiSettings().altoContraste);
   const [reducirMovimiento, setReducirMovimiento] = useState(() => readUiSettings().reducirMovimiento);
@@ -665,7 +665,7 @@ export function WorldPanel() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [world.pausado, select, saveNow, setPaused, setSpeed, seguirCamara, libre, inmersivo, alternarPantallaCompleta]);
+  }, [world.pausado, select, saveNow, setPaused, seguirCamara, libre, inmersivo, alternarPantallaCompleta, applySpeed]);
 
   const selected = useMemo(
     () => world.animales.find((a) => a.id === selectedId) ?? null,
@@ -1158,6 +1158,7 @@ export function WorldPanel() {
               {last?.genesPromedio && <p>Genes promedio (último): vel {last.genesPromedio.velocidad.toFixed(1)} · res {last.genesPromedio.resistencia.toFixed(1)} · fuerza {last.genesPromedio.fuerza.toFixed(1)} · tam { (last.tamanoPromedio ?? 1).toFixed(2)}</p>}
               {last?.porBioma && <p>Supervivencia por bioma (% vivos/total, descriptivo): {Object.entries(last.porBioma).map(([k,v])=>`${k}: ${v}%`).join(' · ')}</p>}
               {last?.linajeTop && <p>Linaje con más individuos vivos: {last.linajeTop}</p>}
+              {last?.conAprendizaje !== undefined && <p>Aprendizaje: reward promedio {last.aprendizajePromedio ?? 0} · animales con updates {last.conAprendizaje ?? 0}{last.mejoraAprendizaje !== undefined ? ` · mejora vs inicial ${last.mejoraAprendizaje.toFixed(3)}` : ''}</p>}
               {evo.length > 0 && <p>Causas (acumuladas): {Object.entries(evo[evo.length-1]?.causas ?? causas).map(([k,v])=>`${k}: ${v}`).join(' · ') || '—'}</p>}
             </div>
           );

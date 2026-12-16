@@ -1,0 +1,72 @@
+name: Heavy simulation
+
+on:
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: 'Semillas separadas por coma'
+        required: false
+        default: '501,502,503'
+      days:
+        description: 'Días simulados por semilla'
+        required: false
+        default: '6'
+      count:
+        description: 'Animales iniciales'
+        required: false
+        default: '50'
+  schedule:
+    # Lunes 03:00 UTC: estabilidad multi-semilla semanal.
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heavy-simulation
+  cancel-in-progress: false
+
+jobs:
+  fase5:
+    name: Fase 5 (multi-semilla, reproducción, regresión)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Fase 5 heavy
+        env:
+          FASE5_HEAVY: '1'
+          FASE5_SEEDS: ${{ github.event.inputs.seeds || '501,502,503' }}
+          FASE5_DAYS: ${{ github.event.inputs.days || '6' }}
+          FASE5_COUNT: ${{ github.event.inputs.count || '50' }}
+        run: npx vitest run tests/sim/fase5-regression.test.ts --reporter=verbose
+      - name: Benchmark de decisión (100/200/500/1000)
+        run: npx vitest run tests/sim/benchmark.test.ts --reporter=verbose
+
+  evidencia:
+    name: Evidencia B4/C6 multi-semilla
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Evidencia pesada multi-semilla (B4/C6)
+        env:
+          HEAVY_TESTS: '1'
+        run: >-
+          npx vitest run
+          tests/sim/depth-final-stats.test.ts
+          tests/sim/longrun-depth.test.ts
+          tests/sim/final-depth.test.ts
+          tests/sim/scene-realism.test.ts
+          tests/sim/depth3.test.ts
+          --reporter=verbose

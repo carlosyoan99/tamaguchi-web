@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
+import { HEAVY_TESTS } from './heavy-env';
 import { resolveSceneStep, SCENE_FENCE_OBSTACLES, SCENE_BOUNDS, type Obstacle } from '../../src/sim/collision';
 import { createWorld, tickWorld } from '../../src/sim/world';
 
@@ -82,7 +83,7 @@ describe('realismo de escena / evidencia profunda', () => {
     expect(withLeader).toBeGreaterThanOrEqual(1);
   }, 180000);
 
-  test('B4 selección por bioma-linaje: 12 semillas x 4 días, ventaja agregada clara', () => {
+  test.skipIf(!HEAVY_TESTS)('B4 selección por bioma-linaje: 12 semillas x 4 días, ventaja agregada clara', () => {
     let wins = 0;
     let totalFrio = 0;
     let totalCalor = 0;

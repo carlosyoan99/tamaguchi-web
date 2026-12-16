@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { HEAVY_TESTS } from './heavy-env';
 import { createWorld, tickWorld } from '../../src/sim/world';
 
 describe('long-run profundidad', () => {
@@ -18,7 +19,7 @@ describe('long-run profundidad', () => {
     expect(samples[samples.length-1]).toBeGreaterThanOrEqual(5);
   }, 180000);
 
-  test('B4 largo multi-semilla: ventaja agregada clara del linaje apto a frío', () => {
+  test.skipIf(!HEAVY_TESTS)('B4 largo multi-semilla: ventaja agregada clara del linaje apto a frío', () => {
     let wins = 0;
     let totalFrio = 0;
     let totalCalor = 0;

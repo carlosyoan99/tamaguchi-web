@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { resolveSceneStep, type Obstacle } from '../../src/sim/collision';
+import { HEAVY_TESTS } from './heavy-env';
 import { createWorld, tickWorld } from '../../src/sim/world';
 
 describe('profundidad 3', () => {
@@ -55,7 +56,7 @@ describe('profundidad 3', () => {
     expect((im.beber ?? 0)).toBeGreaterThanOrEqual(1);
   });
 
-  test('B4 multi-semilla: linaje apto a frío supera al no apto en la mayoría', () => {
+  test.skipIf(!HEAVY_TESTS)('B4 multi-semilla: linaje apto a frío supera al no apto en la mayoría', () => {
     let wins = 0;
     let totalFrio = 0;
     let totalCalor = 0;

@@ -77,7 +77,20 @@ export function resolveSceneStep(
 ): { x: number; z: number } {
   let x = pos.x;
   let z = pos.z;
-  for (let iter = 0; iter < 2; iter++) {
+  // P5/colisiones: solo los obstáculos cercanos pueden empujar en este paso.
+  // Evita recorrer cientos de colisionadores por animal y frame.
+  const nearby = obstacles.filter((ob) => {
+    if (ob.kind === 'box') {
+      const dx = Math.max(ob.x - ob.hw - x, 0, x - (ob.x + ob.hw));
+      const dz = Math.max(ob.z - ob.hd - z, 0, z - (ob.z + ob.hd));
+      return dx * dx + dz * dz < 6.25; // margen 2.5
+    }
+    const dx = x - ob.x;
+    const dz = z - ob.z;
+    const reach = ob.r + 2.5;
+    return dx * dx + dz * dz < reach * reach;
+  });
+  for (let iter = 0; iter < 3; iter++) {
     for (const other of others) {
       const ox = x - other.x;
       const oz = z - other.z;
@@ -91,7 +104,7 @@ export function resolveSceneStep(
         x += 0.03;
       }
     }
-    const solved = resolveCollisions2D({ x, z }, obstacles, 0.5, SCENE_BOUNDS, 2);
+    const solved = resolveCollisions2D({ x, z }, nearby, 0.5, SCENE_BOUNDS, 6);
     x = solved.x;
     z = solved.z;
   }

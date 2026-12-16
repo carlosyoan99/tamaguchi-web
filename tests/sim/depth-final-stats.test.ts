@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { HEAVY_TESTS } from './heavy-env';
 import { createWorld, tickWorld } from '../../src/sim/world';
 
 describe('evidencia estadística profunda', () => {
@@ -6,6 +7,7 @@ describe('evidencia estadística profunda', () => {
     let wins = 0;
     let totalWith = 0;
     let totalControl = 0;
+    let totalUpdates = 0;
     const seeds = [101,102,103,104,105,106,107,108];
     for (const seed of seeds) {
       const run = (withLeader: boolean) => {
@@ -22,18 +24,24 @@ describe('evidencia estadística profunda', () => {
           tickWorld(world, 1);
         }
         const im = a.aprendizaje?.imitacion ?? {};
-        return Object.values(im).reduce((s, n) => s + (n ?? 0), 0);
+        return {
+          im: Object.values(im).reduce((s, n) => s + (n ?? 0), 0),
+          updates: a.aprendizaje?.totalUpdates ?? 0,
+        };
       };
       const withLeader = run(true);
       const control = run(false);
-      totalWith += withLeader; totalControl += control;
-      if (withLeader >= control) wins++;
+      totalWith += withLeader.im; totalControl += control.im;
+      totalUpdates += withLeader.updates + control.updates;
+      if (withLeader.im >= control.im) wins++;
     }
     expect(totalWith).toBeGreaterThan(totalControl);
     expect(wins).toBeGreaterThanOrEqual(6);
+    // El ciclo TD se ejecuta también en las decisiones tomadas tras seguir/imitación.
+    expect(totalUpdates).toBeGreaterThan(0);
   }, 300000);
 
-  test('B4 multi-semilla multi-generación: linaje apto a frío domina en descendencia/supervivencia agregada', () => {
+  test.skipIf(!HEAVY_TESTS)('B4 multi-semilla multi-generación: linaje apto a frío domina en descendencia/supervivencia agregada', () => {
     let wins = 0;
     let totalFrioScore = 0;
     let totalCalorScore = 0;

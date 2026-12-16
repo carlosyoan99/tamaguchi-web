@@ -1081,6 +1081,27 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
         }
         return penetraciones;
       },
+      getPenetrationDetails: (radius = 0.45) => {
+        const out: Array<{ id: string; x: number; z: number; obstacle: unknown; dist: number }> = [];
+        for (const [id, view] of views) {
+          const x = view.group.position.x;
+          const z = view.group.position.z;
+          for (const ob of obstacles) {
+            if ((ob as any).kind === 'box') {
+              const b = ob as any;
+              const cx = Math.max(b.x - b.hw, Math.min(b.x + b.hw, x));
+              const cz = Math.max(b.z - b.hd, Math.min(b.z + b.hd, z));
+              const dist = Math.hypot(x - cx, z - cz);
+              if (dist < radius) out.push({ id, x, z, obstacle: ob, dist });
+            } else {
+              const c = ob as any;
+              const dist = Math.hypot(x - c.x, z - c.z) - c.r;
+              if (dist < radius) out.push({ id, x, z, obstacle: ob, dist });
+            }
+          }
+        }
+        return out;
+      },
     };
     (window as unknown as { __tamaScene?: typeof debugApi }).__tamaScene = debugApi;
 

@@ -100,7 +100,8 @@ function actionLocationCore(world: World, animal: Animal, action: SimActionId, t
         const agua = r.agua ?? (id.startsWith('rio') ? 100 : 20);
         const here = id === animal.ubicacion ? 60 : 0;
         const water = id.startsWith('rio') ? 90 : 20;
-        const drought = world.reglas.clima === 'sequia' || world.catastrofe?.tipo === 'sequia';
+        const localClimate = world.climaRegional?.[id] ?? world.reglas.clima;
+        const drought = localClimate === 'sequia' || world.catastrofe?.tipo === 'sequia';
         const enough = agua >= 5 ? 25 : -120;
         const urgent = animal.necesidades.sed > 75 ? (id === animal.ubicacion && agua >= 5 ? 80 : 0) : 0;
         return water + agua * 0.5 + here + enough + urgent + memoryBonus(animal, 'beber', id) + (drought && id.startsWith('rio') ? 20 : 0);
