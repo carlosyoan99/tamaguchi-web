@@ -30,7 +30,9 @@ jobs:
 
   e2e:
     name: Playwright Firefox (3D scene smoke)
-    runs-on: ubuntu-latest
+    # Playwright 1.56 aún no soporta ubuntu-26.04 (ubuntu-latest): Firefox no se
+    # puede instalar ahí. Fijamos 24.04 hasta que Playwright lo soporte.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
