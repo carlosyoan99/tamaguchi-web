@@ -348,6 +348,14 @@ function Inspector({ world, animal }: { world: World; animal: Animal | null }) {
           {ACTION_LABELS[animal.plan.accion]}
         </p>
       )}
+      {animal.memoriaTrabajo && (
+        <p className="world-note">
+          Memoria de trabajo: {animal.memoriaTrabajo.foco ? ACTION_LABELS[animal.memoriaTrabajo.foco] : '—'}
+          {' · '}amenaza {Math.round(animal.memoriaTrabajo.amenaza * 100)}%
+          {' · '}recurso {Math.round(animal.memoriaTrabajo.recurso * 100)}%
+          {animal.memoriaTrabajo.nota ? ` · ${animal.memoriaTrabajo.nota}` : ''}
+        </p>
+      )}
 
       <h4>Reputación local</h4>
       {Object.keys(animal.reputacionLocal).length ? (
@@ -570,6 +578,10 @@ export function WorldPanel() {
   } | null>(null);
   const teleportAnimal = useWorld((s) => s.teleportAnimal);
   const giveWorldResources = useWorld((s) => s.giveWorldResources);
+  const worldRef = useRef(world);
+  useEffect(() => {
+    worldRef.current = world;
+  }, [world]);
 
   useEffect(() => {
     const id = setInterval(() => tick(), 1000);
@@ -579,10 +591,11 @@ export function WorldPanel() {
   useEffect(() => { setAudioMuted(!sonido); setAudioVolume(volumen); }, [sonido, volumen]);
 
   useEffect(() => {
+    const eventos = worldRef.current.eventos;
     const prev = lastEventCountRef.current;
-    const now = world.eventos.length;
+    const now = eventos.length;
     if (now > prev) {
-      const last = world.eventos[world.eventos.length - 1];
+      const last = eventos[eventos.length - 1];
       if (last && sonido) playEventSound(last.tipo);
       lastEventCountRef.current = now;
     } else if (prev === 0) {
@@ -592,7 +605,7 @@ export function WorldPanel() {
 
   useEffect(() => {
     if (!selectedId || !sonido) return;
-    const animal = world.animales.find((a) => a.id === selectedId);
+    const animal = worldRef.current.animales.find((a) => a.id === selectedId);
     if (animal) playSpeciesSound(animal.especie, 0.75);
   }, [selectedId, sonido]);
 

@@ -248,6 +248,21 @@ export function deserializeWorld(raw: string): World | null {
               ruta: ((animal.plan as { ruta: unknown[] }).ruta).filter(isLocationId).slice(0, 20),
             }
           : null;
+      const mt = asObject((animal as any).memoriaTrabajo);
+      (animal as any).memoriaTrabajo = mt
+        ? {
+            foco:
+              typeof mt.foco === 'string' && VALID_ACTIONS.has(mt.foco as SimActionId)
+                ? (mt.foco as SimActionId)
+                : null,
+            objetivoId: typeof mt.objetivoId === 'string' ? mt.objetivoId.slice(0, 64) : null,
+            ubicacionObjetivo: isLocationId(mt.ubicacionObjetivo) ? mt.ubicacionObjetivo : null,
+            amenaza: safeNum(mt.amenaza, 0, 0, 1),
+            recurso: safeNum(mt.recurso, 0, 0, 1),
+            nota: typeof mt.nota === 'string' ? mt.nota.slice(0, 80) : '',
+            hastaMinuto: safeNum(mt.hastaMinuto, 0, 0, 2000000),
+          }
+        : null;
       animal.reputacionLocal = asObject(animal.reputacionLocal)
         ? Object.fromEntries(
             Object.entries(animal.reputacionLocal as Record<string, unknown>)

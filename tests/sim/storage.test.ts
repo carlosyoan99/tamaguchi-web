@@ -20,6 +20,7 @@ describe('storage deserialize hardening', () => {
     raw.animales[0].ubicacion = 'lugar-falso';
     raw.animales[0].relaciones = { a: 999, b: 'x' };
     raw.animales[0].plan = { accion: 'volar', objetivoId: 5, ruta: ['pradera', 'inexistente', 'rio'] };
+    raw.animales[0].memoriaTrabajo = { foco: 'volar', objetivoId: 7, ubicacionObjetivo: 'marte', amenaza: 9, recurso: -1, nota: 'x'.repeat(200), hastaMinuto: -5 };
     raw.animales[0].accion = 'accion-falsa';
     raw.animales[1] = { ...raw.animales[0], id: raw.animales[0].id }; // duplicado
 
@@ -42,6 +43,13 @@ describe('storage deserialize hardening', () => {
     expect(migrated!.animales[0].relaciones.b).toBeUndefined();
     expect(migrated!.animales[0].plan?.accion).toBe('explorar');
     expect(migrated!.animales[0].plan?.ruta).toEqual(['pradera', 'rio']);
+    expect(migrated!.animales[0].memoriaTrabajo?.foco).toBeNull();
+    expect(migrated!.animales[0].memoriaTrabajo?.objetivoId).toBeNull();
+    expect(migrated!.animales[0].memoriaTrabajo?.ubicacionObjetivo).toBeNull();
+    expect(migrated!.animales[0].memoriaTrabajo?.amenaza).toBe(1);
+    expect(migrated!.animales[0].memoriaTrabajo?.recurso).toBe(0);
+    expect(migrated!.animales[0].memoriaTrabajo?.nota.length).toBe(80);
+    expect(migrated!.animales[0].memoriaTrabajo?.hastaMinuto).toBe(0);
     expect(migrated!.animales[0].accion).toBeNull();
   });
 

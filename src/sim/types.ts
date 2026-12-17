@@ -185,6 +185,16 @@ export interface DecisionRecord {
   puntuaciones: { accion: SimActionId; score: number }[];
 }
 
+export interface WorkingMemory {
+  foco: SimActionId | null;
+  objetivoId: string | null;
+  ubicacionObjetivo: LocationId | null;
+  amenaza: number; // 0..1
+  recurso: number; // 0..1
+  nota: string;
+  hastaMinuto: number;
+}
+
 export interface Fenotipo {
   escala: number;
   tono: number;
@@ -211,6 +221,7 @@ export interface Animal {
   memoria: Memory[];
   reputacion: number;
   plan: { accion: SimActionId; objetivoId: string | null; ruta: LocationId[] } | null;
+  memoriaTrabajo: WorkingMemory | null;
   reputacionLocal: Record<string, number>;
   parejaId: string | null;
   padresIds: string[];

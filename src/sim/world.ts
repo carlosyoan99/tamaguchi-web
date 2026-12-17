@@ -219,6 +219,7 @@ export function createAnimal(world: World, opts: CreateAnimalOptions = {}, rng: 
     causaMuerte: null,
     ultimaDecision: null,
     plan: null,
+    memoriaTrabajo: null,
     reputacionLocal: {},
     cerebro: createBrain(rng),
     generacion: 0,
@@ -1425,6 +1426,33 @@ function beginLearningFor(world: World, animal: Animal, action: SimActionId, per
   learning.pendingImitation = undefined;
 }
 
+function updateWorkingMemory(world: World, animal: Animal, action: SimActionId, target: Animal | null, note: string): void {
+  const biome = biomeForLocation(animal.ubicacion);
+  const clima = climateForLocation(world, animal.ubicacion);
+  const locRes = world.recursosUbicacion[animal.ubicacion];
+  const amenaza = clamp01(
+    (animal.necesidades.seguridad / 100) * 0.45 +
+      (animal.salud.heridas / 100) * 0.2 +
+      (world.catastrofe ? 0.2 : 0) +
+      (clima === 'frio' || clima === 'tormenta' ? 0.15 : 0),
+  );
+  const recurso = clamp01(
+    ((locRes?.comida ?? 0) / 120) * 0.35 +
+      ((locRes?.agua ?? 0) / 120) * 0.35 +
+      ((locRes?.vegetacion ?? 0) / 120) * 0.1 +
+      (biome.regeneracion / 2) * 0.2,
+  );
+  animal.memoriaTrabajo = {
+    foco: action,
+    objetivoId: target?.id ?? null,
+    ubicacionObjetivo: target?.ubicacion ?? null,
+    amenaza,
+    recurso,
+    nota: note.slice(0, 80),
+    hastaMinuto: world.dia * 1440 + world.minuto + 30,
+  };
+}
+
 function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
   const forced = survivalOverride(world, animal);
   // Aprendizaje social por observación: seguir a líder/exitoso e imitar conducta.
@@ -1446,6 +1474,7 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
     if (animal.ubicacion !== social.location) {
       remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Siguió a ${social.name} hacia ${social.location} para ${social.kind} (imitación).`, impacto: 2, ubicacion: animal.ubicacion, donde: social.location, resultado: 'exito', que: 'seguir_lider' });
       animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `seguimiento/imitación: ${social.name}`, puntuaciones: [{ accion: action, score: 920 }] };
+      updateWorkingMemory(world, animal, action, null, `seguir a ${social.name}`);
       beginLearningFor(world, animal, action, perceptionIndex);
       startAction(world, animal, action, null);
       if (animal.aprendizaje) animal.aprendizaje.pendingImitation = action;
@@ -1454,6 +1483,7 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
     // Misma ubicación: imitar acción exitosa del líder.
     remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Imitó a ${social.name} haciendo ${action} en ${animal.ubicacion}.`, impacto: 1, ubicacion: animal.ubicacion, resultado: 'exito', que: 'imitar' });
     animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `imitación: ${social.name}`, puntuaciones: [{ accion: action, score: 910 }] };
+    updateWorkingMemory(world, animal, action, null, `imitar a ${social.name}`);
     beginLearningFor(world, animal, action, perceptionIndex);
     startAction(world, animal, action, null);
     if (animal.aprendizaje) animal.aprendizaje.pendingImitation = action;
@@ -1480,6 +1510,7 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
     puntuaciones: topScores,
   };
   animal.ultimaDecision = record;
+  updateWorkingMemory(world, animal, decision.action, decision.target, record.motivo);
   startAction(world, animal, decision.action, decision.target);
 }
 
