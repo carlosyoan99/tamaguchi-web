@@ -13,7 +13,7 @@ Formato basado en Keep a Changelog. Versionado SemVer con pre-releases `0.x.y`.
 - CI: `.github/workflows/tests.yml` (lint, Vitest, build y E2E Playwright+Firefox) y `.github/workflows/heavy.yml` (Fase 5 multi-semilla semanal/manual).
 - Rendimiento: benchmark 100/200/500/1000 dentro de presupuesto (1000 animales, 60 min simulados: ~86.6 s) y pruebas pesadas B4/C6 separadas con `HEAVY_TESTS=1` (13 pruebas verdes también en local; B4 multi-generación ~482 s).
 - Colisiones 3D: `resolveSceneStep` filtra obstáculos cercanos y resuelve con más iteraciones; el smoke E2E real pasa con 100 animales, 0 penetraciones y 0 fuera de límites.
-- E2E Playwright+Firefox: ejecutado localmente con un Firefox de Playwright ya presente (`PLAYWRIGHT_FIREFOX_EXECUTABLE`) y en CI, donde `npx playwright install firefox` es estable. La descarga directa en la laptop falla por ETIMEDOUT.
+- E2E Playwright+Firefox: ejecutado localmente con un Firefox de Playwright ya presente (`PLAYWRIGHT_FIREFOX_EXECUTABLE`) y en CI, donde `npx playwright install firefox` es estable. La descarga directa en la laptop falla por ETIMEDOUT. En CI el job fija `ubuntu-24.04` y usa Xvfb + Mesa llvmpipe (`--headed`) porque Firefox headless sin GPU no crea WebGL.
 
 ## [1.5.1] — 2026-12-15
 
