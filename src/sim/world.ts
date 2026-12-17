@@ -878,8 +878,13 @@ export function scoreActions(world: World, animal: Animal, perceptionIndex?: Spa
   if (rivalForMediation) {
     list.push(candidate(animal, 'mediar', 7 + s.mediacion * 0.35 + p.empatia * 0.2, rivalForMediation));
   }
-  list.push(candidate(animal, 'explorar', 8 + p.curiosidad * 0.32 + (100 - n.seguridad) * 0.08 - (night ? 18 : 0)));
-  list.push(candidate(animal, 'deambular', 3 + p.curiosidad * 0.08));
+  const locRes = world.recursosUbicacion?.[animal.ubicacion];
+  const foodPressure = 1 - clamp01((locRes?.comida ?? 0) / 80);
+  const waterPressure = 1 - clamp01((locRes?.agua ?? 0) / 80);
+  const dangerPressure = clamp01((n.seguridad / 100) * 0.6 + (LOCATIONS[animal.ubicacion].riesgo ?? 0) * 0.8);
+  const ecoPressure = foodPressure * 0.4 + waterPressure * 0.35 + dangerPressure * 0.25;
+  list.push(candidate(animal, 'explorar', 8 + p.curiosidad * 0.32 + (100 - n.seguridad) * 0.08 + ecoPressure * 28 - (night ? 18 : 0)));
+  list.push(candidate(animal, 'deambular', 3 + p.curiosidad * 0.08 + ecoPressure * 6));
 
   // Cada animal tiene su propia red neuronal. Sus salidas sesgan la utilidad
   // sin sustituir las necesidades ni las relaciones.
@@ -902,18 +907,30 @@ export function scoreActions(world: World, animal: Animal, perceptionIndex?: Spa
 
 function startAction(world: World, animal: Animal, action: SimActionId, target: Animal | null): void {
   let destination = actionLocation(world, animal, action, target);
+  const nowMin = world.dia * 1440 + world.minuto;
+  const avoid = animal.memoriaTrabajo?.evitarUbicacion;
+  const avoidActive = avoid && (animal.memoriaTrabajo?.evitarHastaMinuto ?? 0) > nowMin;
+  // Memoria de trabajo: evita volver al lugar fallido recientemente.
+  if (avoidActive && destination === avoid && action !== 'dormir' && action !== 'descansar') {
+    destination = actionLocation(world, animal, 'explorar', null);
+    remember(animal, world, { tipo: 'plan', texto: `Evitó ${avoid} por recuerdo reciente y replanificó hacia ${destination}.`, impacto: 0, ubicacion: animal.ubicacion, resultado: 'neutral', que: 'replanificar' });
+  }
   // Replanificación: si el destino crítico no tiene recurso, busca alternativa.
   if (action === 'beber') {
     const r = world.recursosUbicacion?.[destination] as any;
     if ((r?.agua ?? (destination.startsWith('rio') ? 100 : 0)) < 5) {
+      const bad = destination;
       destination = actionLocation(world, animal, 'explorar', null);
+      animal.memoriaTrabajo = { ...(animal.memoriaTrabajo ?? { foco: action, objetivoId: null, ubicacionObjetivo: null, amenaza: 0, recurso: 0, nota: '', hastaMinuto: nowMin + 30 }), evitarUbicacion: bad, evitarHastaMinuto: nowMin + 120, nota: `sin agua en ${bad}`.slice(0, 80) };
       remember(animal, world, { tipo: 'sin_agua', texto: `Replanificó: sin agua en destino, va a ${destination}.`, impacto: -1, ubicacion: animal.ubicacion, resultado: 'fallo', que: 'planificar' });
     }
   }
   if (action === 'comer' && !foodAvailable(world, animal)) {
     const r = world.recursosUbicacion?.[destination] as any;
     if ((r?.comida ?? 0) < 5 && animal.inventario.comida <= 0) {
+      const bad = destination;
       destination = actionLocation(world, animal, 'recolectar', null);
+      animal.memoriaTrabajo = { ...(animal.memoriaTrabajo ?? { foco: action, objetivoId: null, ubicacionObjetivo: null, amenaza: 0, recurso: 0, nota: '', hastaMinuto: nowMin + 30 }), evitarUbicacion: bad, evitarHastaMinuto: nowMin + 120, nota: `sin comida en ${bad}`.slice(0, 80) };
       remember(animal, world, { tipo: 'sin_comida', texto: `Replanificó: sin comida, va a recolectar en ${destination}.`, impacto: -1, ubicacion: animal.ubicacion, resultado: 'fallo', que: 'planificar' });
       const route2 = findRoute3D(animal.ubicacion, destination, animal.especie);
       animal.objetivoId = null;
@@ -1442,6 +1459,9 @@ function updateWorkingMemory(world: World, animal: Animal, action: SimActionId, 
       ((locRes?.vegetacion ?? 0) / 120) * 0.1 +
       (biome.regeneracion / 2) * 0.2,
   );
+  const nowMin = world.dia * 1440 + world.minuto;
+  const prev = animal.memoriaTrabajo;
+  const avoidActive = prev?.evitarUbicacion && (prev.evitarHastaMinuto ?? 0) > nowMin;
   animal.memoriaTrabajo = {
     foco: action,
     objetivoId: target?.id ?? null,
@@ -1449,7 +1469,9 @@ function updateWorkingMemory(world: World, animal: Animal, action: SimActionId, 
     amenaza,
     recurso,
     nota: note.slice(0, 80),
-    hastaMinuto: world.dia * 1440 + world.minuto + 30,
+    hastaMinuto: nowMin + 30,
+    evitarUbicacion: avoidActive ? prev?.evitarUbicacion ?? null : null,
+    evitarHastaMinuto: avoidActive ? prev?.evitarHastaMinuto ?? 0 : 0,
   };
 }
 

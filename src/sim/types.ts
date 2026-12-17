@@ -193,6 +193,8 @@ export interface WorkingMemory {
   recurso: number; // 0..1
   nota: string;
   hastaMinuto: number;
+  evitarUbicacion?: LocationId | null;
+  evitarHastaMinuto?: number;
 }
 
 export interface Fenotipo {

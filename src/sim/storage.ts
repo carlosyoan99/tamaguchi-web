@@ -261,6 +261,8 @@ export function deserializeWorld(raw: string): World | null {
             recurso: safeNum(mt.recurso, 0, 0, 1),
             nota: typeof mt.nota === 'string' ? mt.nota.slice(0, 80) : '',
             hastaMinuto: safeNum(mt.hastaMinuto, 0, 0, 2000000),
+            evitarUbicacion: isLocationId((mt as any).evitarUbicacion) ? (mt as any).evitarUbicacion : null,
+            evitarHastaMinuto: safeNum((mt as any).evitarHastaMinuto, 0, 0, 2000000),
           }
         : null;
       animal.reputacionLocal = asObject(animal.reputacionLocal)
