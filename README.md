@@ -3,7 +3,7 @@
 Simulación local de animales en 3D. No hay backend, LLM ni telemetría. Tú eres
 administrador y observador: los animales deciden solos con IA de utilidad.
 
-Estado actual: **v1.5.2** (línea Mundo 3D).
+Estado actual: **v1.5.3** (línea Mundo 3D).
 
 ## Qué incluye
 
@@ -55,6 +55,7 @@ npm run dev            # servidor de desarrollo
 npm test               # pruebas
 npm run build          # comprueba tipos y construye
 npm run lint           # oxlint
+npm run compare:versions                # comparador determinista entre versiones (Fase 5)
 npx playwright test --project=firefox   # smoke E2E de la escena 3D (requiere Firefox de Playwright)
 ```
 
@@ -110,5 +111,5 @@ docs/       diseño, guías, versiones y changelog
 
 - [`docs/README.md`](docs/README.md) — índice de documentación.
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md) — historial de versiones.
-- [`docs/versions/1.4.1.md`](docs/versions/1.4.1.md) — notas de la versión actual.
+- [`docs/versions/1.5.3.md`](docs/versions/1.5.3.md) — notas de la versión actual.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — roadmap y estado por versión.

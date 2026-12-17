@@ -23,6 +23,11 @@ Plan de reconciliación con el diseño original: [`PLAN_RECONCILIACION.md`](./PL
 | v1.3.2      | Fitness y recombinación | Implementada | [1.3.2.md](./versions/1.3.2.md)   |
 | v1.3.3      | Validación y optimización | Implementada | [1.3.3.md](./versions/1.3.3.md)   |
 | v1.3.4      | Historial, audio y UI | Implementada | [1.3.4.md](./versions/1.3.4.md)   |
+| v1.4.0      | Supervivencia y adaptación | Cerrada | [1.4.0.md](./versions/1.4.0.md) |
+| v1.4.1      | Auditoría de profundidad | Cerrada | [1.4.1.md](./versions/1.4.1.md) |
+| v1.5.1      | Consolidación auditoría Evo2 | Cerrada | [1.5.1.md](./versions/1.5.1.md) |
+| v1.5.2      | Cierre auditoría v1.5 | Cerrada | [1.5.2.md](./versions/1.5.2.md) |
+| v1.5.3      | Comparador Fase 5 y docs | Cerrada | [1.5.3.md](./versions/1.5.3.md) |
 | v0.7.0      | Nube y social (opt-in)          | Post-1.0      | [0.7.0.md](./versions/0.7.0.md)   |
 | v0.8.0      | i18n, a11y y audio              | Post-1.0      | [0.8.0.md](./versions/0.8.0.md)   |
 
@@ -36,6 +41,15 @@ Plan de reconciliación con el diseño original: [`PLAN_RECONCILIACION.md`](./PL
 | v1.3.3 | 200 animales, optimización y validación | Implementada |
 | v1.3.4 | Historial completo, audio real y UI pantalla completa | Implementada |
 
+## Línea 1.4–1.5
+| Entrega | Contenido | Estado |
+| --- | --- | --- |
+| v1.4.0 | Memoria episódica, recursos dinámicos, planificación/replanificación, adaptación, señales locales y colisiones 3D | Cerrada |
+| v1.4.1 | Pruebas de profundidad, agua/vegetación en UI, observación social acotada y saneo de storage | Cerrada |
+| v1.5.1 | Auditoría Evo2 P1–P7: foco desacoplado, fitness heredado, replay TD, clima regional, relaciones dispersas y métricas honestas | Cerrada |
+| v1.5.2 | TD social, reproducción real, colisiones robustas, benchmark 100–1000, CI/E2E Playwright+Firefox y evidencia pesada multi-semilla | Cerrada |
+| v1.5.3 | Comparador determinista v1.5.1→actual, benchmark con memoria/latencia por tick y documentación alineada | Cerrada |
+
 ## Estado de v0.6.2 frente al cierre de reconciliación
 
 | Condición | Estado |
@@ -48,7 +62,7 @@ Plan de reconciliación con el diseño original: [`PLAN_RECONCILIACION.md`](./PL
 | Hábitat multi-mascota e interacción autónoma | Verde |
 | Tests/build/lint | Verde |
 | Cobertura lógica | Verde (81,65 % statements) |
-| Revisión manual/E2E | Pendiente (sin navegador; CDN de Playwright bloqueado) |
+| Revisión manual/E2E | Verde (Playwright+Firefox en CI desde 1.5.2) |
 
 ## Reglas
 

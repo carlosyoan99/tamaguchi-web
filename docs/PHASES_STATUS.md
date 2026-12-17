@@ -40,6 +40,7 @@ audita como: Hecha, Parcial o Pendiente.
   adaptación a través de fitness y supervivencia; la reproducción considera clima local.
 - Pruebas: suite completa en verde (`npm test`), regresiones de clima/bioma y
   `fase5-regression.test.ts`.
+- Comparación entre versiones: `scripts/compare-versions.mjs` (base `c7be225`/v1.5.1 vs árbol actual).
 
 ## Fase 6 — Mundo 3D, terreno y modelos
 - Estado: Hecha (verificada).
@@ -55,7 +56,9 @@ audita como: Hecha, Parcial o Pendiente.
 
 ## Fase 8 — Rendimiento, estabilidad y laboratorio
 - Estado: Parcial (mejorado).
-- Hecho: benchmarks 100/200/500/1000, determinismo por semilla, persistencia v1→v2,
+- Hecho: benchmarks 100/200/500/1000 con latencia por tick (media/p95/máx) y
+  memoria (heap delta/RSS), comparador determinista entre versiones
+  (`scripts/compare-versions.mjs`), determinismo por semilla, persistencia v1→v2,
   laboratorio en UI, reloj cableado al store (SimulationClock), mapa ampliado
   (MAP_SCALE 2.0), streaming vía LOD, E2E Playwright+Firefox en CI y corrida
   pesada multi-semilla en GitHub Actions.

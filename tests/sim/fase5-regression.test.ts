@@ -127,16 +127,28 @@ describe('Fase 5 estabilidad/regresión', () => {
     expect(world.eventos.some((e) => e.tipo === 'nacimiento' && e.texto.includes(child.nombre))).toBe(true);
   }, 180_000);
 
+  const nacimientosReales = (world: World) =>
+    world.eventos.filter((e) => e.tipo === 'nacimiento' && e.texto.startsWith('Nació ')).length;
+  const anunciosGestacion = (world: World) =>
+    world.eventos.filter((e) => e.tipo === 'nacimiento' && e.texto.includes('espera una cría')).length;
   test.skipIf(HEAVY)(`multi-semilla sin NaN/estado corrupto (${SEEDS.length} semilla(s), ${DAYS} día(s), ${COUNT} animales)`, () => {
-    const report: Array<{ seed: number; vivos: number; genMax: number; nacimientos: number; muertes: number }> = [];
+    const report: Array<{
+      seed: number;
+      vivos: number;
+      genMax: number;
+      nacimientos: number;
+      gestaciones: number;
+      muertes: number;
+    }> = [];
     for (const seed of SEEDS) {
       const world = createWorld(seed, COUNT);
       tickWorld(world, 1440 * DAYS);
       const vivos = world.animales.filter((a) => a.viva);
       const genMax = Math.max(0, ...world.animales.map((a) => a.generacion ?? 0));
-      const nacimientos = world.eventos.filter((e) => e.tipo === 'nacimiento').length;
+      const nacimientos = nacimientosReales(world);
+      const gestaciones = anunciosGestacion(world);
       const muertes = world.eventos.filter((e) => e.tipo === 'muerte').length;
-      report.push({ seed, vivos: vivos.length, genMax, nacimientos, muertes });
+      report.push({ seed, vivos: vivos.length, genMax, nacimientos, gestaciones, muertes });
       assertFiniteWorld(world);
       expect(vivos.length).toBeGreaterThan(0);
       expect(world.dia).toBeGreaterThanOrEqual(1 + DAYS);
@@ -153,15 +165,23 @@ describe('Fase 5 estabilidad/regresión', () => {
       expect(HEAVY).toBe(false);
       return;
     }
-    const report: Array<{ seed: number; vivos: number; genMax: number; nacimientos: number; muertes: number }> = [];
+    const report: Array<{
+      seed: number;
+      vivos: number;
+      genMax: number;
+      nacimientos: number;
+      gestaciones: number;
+      muertes: number;
+    }> = [];
     for (const seed of SEEDS) {
       const world = createWorld(seed, COUNT);
       tickWorld(world, 1440 * DAYS);
       const vivos = world.animales.filter((a) => a.viva);
       const genMax = Math.max(0, ...world.animales.map((a) => a.generacion ?? 0));
-      const nacimientos = world.eventos.filter((e) => e.tipo === 'nacimiento').length;
+      const nacimientos = nacimientosReales(world);
+      const gestaciones = anunciosGestacion(world);
       const muertes = world.eventos.filter((e) => e.tipo === 'muerte').length;
-      report.push({ seed, vivos: vivos.length, genMax, nacimientos, muertes });
+      report.push({ seed, vivos: vivos.length, genMax, nacimientos, gestaciones, muertes });
       assertFiniteWorld(world);
       expect(vivos.length).toBeGreaterThan(0);
       expect(nacimientos).toBeGreaterThan(0);

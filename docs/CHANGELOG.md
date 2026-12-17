@@ -2,6 +2,24 @@
 
 Formato basado en Keep a Changelog. Versionado SemVer con pre-releases `0.x.y`.
 
+## [1.5.3] — 2026-12-16
+### Añadido
+- Comparador determinista de versiones (Fase 5): `scripts/compare-versions.mjs`
+  + sonda `scripts/version-probe.test.ts`. Compara una versión base
+  (`c7be225`/v1.5.1 por defecto) contra el árbol actual con dos escenarios
+  fijos (natural y fertil) y reporta delta de vivos, nacimientos, gestaciones,
+  aprendizaje y eventos. Comando: `npm run compare:versions`.
+- Benchmark de simulación ampliado: reporta tiempo total, latencia media/p95/máx
+  por tick y memoria (`heapUsed` delta / RSS) para 100/200/500/1000 animales.
+
+### Cambiado
+- `tests/sim/fase5-regression.test.ts`: el reporte distingue nacimientos reales
+  (`Nació ...`) de anuncios de gestación (`espera una cría`).
+- Documentación alineada con el Mundo 3D actual: `README.md`/`docs/README.md`
+  actualizados a 1.5.3 y cerebro 28-32-22; `docs/ROADMAP.md` incluye 1.4/1.5;
+  `docs/PLAN_RECONCILIACION.md` marca como histórico lo que era del producto
+  clásico pre-1.0 y apunta al estado vigente.
+
 ## [1.5.2] — 2026-12-16
 
 ### Añadido/Corregido (cierre auditoría v1.5)

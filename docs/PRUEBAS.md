@@ -40,7 +40,8 @@ La suite vive en `tests/sim/` y cubre la simulación y contratos principales:
 - `determinism.test.ts`: determinismo por semilla.
 - `migration.test.ts`: migración de guardados/cerebros.
 - `storage.test.ts` / `storage-memory.test.ts`: saneo/validación de importación y memoria.
-- `benchmark.test.ts`: benchmarks de simulación 100/200/500/1000.
+- `benchmark.test.ts`: benchmarks de simulación 100/200/500/1000 (tiempo total,
+  latencia media/p95/máx por tick y memoria heap delta/RSS).
 - `audit-fixes.test.ts`: regresiones de auditoría (foco desacoplado, fitness heredado, taiga).
 - `v151.test.ts`: replay TD y estructura de aprendizaje.
 - `fase5-regression.test.ts`: cortejo competitivo, gestación natural, nacimiento con
@@ -60,11 +61,28 @@ Estado verificado localmente (2026-12-16): `npm test` pasa con **25 archivos,
 116 pruebas OK y 5 pesadas omitidas** (`HEAVY_TESTS=1` las activa) en ~5,8 min.
 `npm run build` y `npm run lint` pasan (solo warnings preexistentes de hooks en
 `WorldPanel.tsx`). Benchmark: 100/200/500/1000 dentro de presupuesto (1000
-animales, 60 min simulados: ~86,6 s). El smoke E2E se ejecutó con Firefox local:
+animales, 60 min simulados: ~86,6 s; ahora reporta latencia media/p95/máx por
+tick y memoria heap delta/RSS). El smoke E2E se ejecutó con Firefox local:
 `count: 100`, `maxPenetraciones: 0`, `maxFuera: 0` (3/3 repeticiones con WebGL
 por software). La evidencia pesada B4/C6
 también se ejecutó en local con `HEAVY_TESTS=1` (13 pruebas en verde; la más
 costosa, B4 multi-generación, ~482 s) y se repite semanalmente en GitHub Actions.
+
+## Comparador de versiones (Fase 5)
+
+`scripts/compare-versions.mjs` ejecuta la misma sonda determinista en una versión
+base (por defecto `c7be225`, v1.5.1) y en el árbol actual, y reporta métricas
+con delta:
+
+```bash
+npm run compare:versions
+npm run compare:versions -- --base c7be225 --label head --seed 501 --count 24 --days 2
+```
+
+La sonda mide dos escenarios fijos: natural (semilla 501, 24 animales, 2 días)
+y fertil (semilla 910, 32 animales, 2 días con bienestar inicial). Reporta vivos,
+muertes, nacidos, nacimientos reales, anuncios de gestación, gestantes, generación
+máxima, actualizaciones de aprendizaje y eventos.
 
 ## Notas
 
@@ -73,6 +91,7 @@ costosa, B4 multi-generación, ~482 s) y se repite semanalmente en GitHub Action
 - Los modelos GLB se validan por manifiesto/contratos y por revisión manual en la UI.
 - Para cambios de simulación, prioriza pruebas deterministas por semilla.
 - `fase5-regression.test.ts` usa `FASE5_HEAVY`, `FASE5_SEEDS`, `FASE5_DAYS` y
-  `FASE5_COUNT` para separar la corrida local corta de la pesada de CI.
+  `FASE5_COUNT` para separar la corrida local corta de la pesada de CI. Su reporte
+  distingue nacimientos reales de anuncios de gestación.
 - Las pruebas B4/C6 multi-semilla más costosas están marcadas con `HEAVY_TESTS=1`;
   en local se omiten y en GitHub las ejecuta `.github/workflows/heavy.yml`.

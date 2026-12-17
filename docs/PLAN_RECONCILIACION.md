@@ -1,10 +1,18 @@
 # Plan de reconciliación — del diseño original a 1.0
 
-Estado: histórico · Fecha: 2026-12-04 · Base: código v0.6.2
+Estado: histórico · Fecha: 2026-12-04 · Actualizado: 2026-12-16 (alcance Mundo 3D) · Base: código v0.6.2
 
-> Este plan describe la reconciliación hasta 1.0 de la mascota clásica. El
-> producto actual es Tamaguchi Mundo. La red 16-16-12-7 de este texto ya no
-> existe: el código usa 10-8-8 en `src/sim/neural.ts`.
+> Este plan describe la reconciliación histórica hasta 1.0 de la mascota
+> clásica. El producto actual es Tamaguchi Mundo (simulación 3D local-first con
+> 8 especies y 15 locaciones). La red 16-16-12-7 y la 10-8-8 de este texto ya no
+> existen: el código actual usa 28-32-22 en `src/sim/neural.ts`.
+>
+> Las brechas marcadas como **Pendiente** pertenecen al diseño clásico previo a
+> 1.0, no al Mundo 3D actual: spritesheets, minijuegos, tienda y mascota única
+> fueron sustituidos por la escena Three.js/GLB animada y la simulación de
+> animales. Se conservan como registro histórico; el estado vigente está en
+> [`PHASES_STATUS.md`](./PHASES_STATUS.md), [`PRUEBAS.md`](./PRUEBAS.md) y
+> [`versions/1.5.3.md`](./versions/1.5.3.md).
 
 Este documento reconcilia el **diseño de fases hasta 1.0** con lo que realmente
 está construido. No sustituye a las specs de versión: fija qué se cierra, qué se
@@ -14,7 +22,7 @@ acepta como desviación y qué queda para después de 1.0.
 
 El proyecto conserva el núcleo del diseño original:
 
-- red local 16-16-12-7, sin LLM;
+- red local 16-16-12-7 (histórica; actual 28-32-22), sin LLM;
 - tiempo acelerado con catch-up;
 - instinto + red + ε-greedy;
 - persistencia versionada y sin telemetría;
@@ -48,8 +56,10 @@ las brechas de v0.2 y v0.3 se aceptan total o parcialmente y se listan abajo.
 
 ## 3. Matriz de brechas
 
-Leyenda: **Cerrada** = cumple el criterio original; **Aceptada** = se aparta a
-propósito y queda documentado; **Pendiente** = debe cerrarse antes de 1.0.
+Leyenda histórica: **Cerrada** = cumple el criterio original; **Aceptada** = se
+aparta a propósito y queda documentado; **Pendiente** = debía cerrarse antes de
+1.0 en el producto clásico; **Histórico** = brecha del producto clásico que no
+aplica al Tamaguchi Mundo 3D actual.
 
 ### v0.2.0 — Pistas, diario y sprites
 
@@ -57,7 +67,7 @@ propósito y queda documentado; **Pendiente** = debe cerrarse antes de 1.0.
 | --- | --- | --- |
 | `environment.ts` y eventos `PetEvent` | Aceptada | Las pistas viven en `care.ts` y la escena; no se añade una capa de eventos sin necesidad |
 | Diario de 200 entradas y 6 variantes/evento | Aceptada | Límite actual 20 y plantillas fijas; suficiente para caja negra, menor riqueza narrativa |
-| Spritesheet 32×32 animado a 60 fps | Pendiente | Hoy son SVG estáticos por estado; entra en la fase de arte/accesibilidad |
+| Spritesheet 32×32 animado a 60 fps | Histórico | Sustituido en Mundo 3D por modelos GLB con animaciones y respaldo procedural |
 | `Scene.tsx`/`Diary.tsx` dedicados | Aceptada | La información está integrada en `Pet`, `Needs` y el diario existente |
 
 ### v0.3.0 — Recompensa, minijuegos y PWA
@@ -65,7 +75,7 @@ propósito y queda documentado; **Pendiente** = debe cerrarse antes de 1.0.
 | Brecha | Estado | Decisión |
 | --- | --- | --- |
 | Tabla de recompensa +0.8 / −0.4 / −0.3 | Aceptada | Se mantiene recompensa binaria con peso 0.1; no hay evidencia de que la tabla mejore el hábito |
-| Minijuegos canvas de 45 s y RPS al mejor de 5 | Pendiente | Los minijuegos actuales son botones simples con tope diario |
+| Minijuegos canvas de 45 s y RPS al mejor de 5 | Histórico | No aplica al modo Mundo 3D |
 | Tope de 40 monedas/día por minijuegos | Aceptada | Tope de 3 partidas/día |
 | `vite-plugin-pwa` | Aceptada | Service worker y manifest manuales; cumplen instalación/offline |
 | Export/import de partida con checksum | Cerrada | Save completo con sobre versionado y checksum (v0.6.2) |
@@ -81,8 +91,8 @@ propósito y queda documentado; **Pendiente** = debe cerrarse antes de 1.0.
 | Calendario/vacaciones integrados | Cerrada | Multiplicador 0.3 en el motor |
 | Decoración aplicada | Cerrada | Bono pasivo con techo |
 | Logros evaluados y recompensados | Cerrada | Evaluación centralizada y +20 monedas |
-| Tienda en `shop.json` validado | Pendiente | Sigue en `src/game/shop.ts`; los precios no están en datos |
-| Manuales y durabilidad de juguetes usada en juego | Pendiente | Hay durabilidad, pero no consumo automático ni manuales |
+| Tienda en `shop.json` validado | Histórico | La tienda clásica no forma parte de Mundo 3D (código clásico eliminado en 1.2.3) |
+| Manuales y durabilidad de juguetes usada en juego | Histórico | Ídem; en Mundo 3D los recursos del mundo se consumen en la simulación |
 | Balance por perfiles | Cerrada | `tests/sim/balance.test.ts` (6 pruebas) |
 
 ### v0.5.0 — Segunda mascota
@@ -94,7 +104,7 @@ propósito y queda documentado; **Pendiente** = debe cerrarse antes de 1.0.
 | Vínculo y proximidad | Cerrada | `playTogether`, `playWithPets`, `updateProximity` |
 | Peleas por escasez | Cerrada | `autonomousSocialMinute` dispara peleas cuando falta comida/agua (v0.6.2) |
 | Cuidado mutuo e imitación | Cerrada | Imitación (0.3) y cuidado autónomo entre adulto y bebé |
-| Gato por datos | Parcial | Stats base; faltan dieta, siestas y aprendizaje diferenciado |
+| Gato por datos | Histórico | Mundo 3D usa 8 especies data-driven con modelos GLB y red neuronal individual |
 
 ### v0.6.0 — Crianza y herencia
 
@@ -105,7 +115,7 @@ propósito y queda documentado; **Pendiente** = debe cerrarse antes de 1.0.
 | Ruido gaussiano σ = 0.02 | Cerrada | Sustituye al ruido uniforme |
 | Rasgos con efecto real | Cerrada | Modifican decaimiento, recompensa y exploración (v0.6.2); el color sigue pendiente |
 | Árbol de 3 generaciones | Cerrada | Persistido en `genealogia` |
-| Simulación de 5 generaciones | Pendiente | No hay prueba multigeneracional |
+| Simulación de 5 generaciones | Cubierta en Mundo 3D | Evidencia multi-generación en `depth-final-stats.test.ts` y Fase 5 pesada (`FASE5_HEAVY=1`) |
 
 ### Transversal
 
