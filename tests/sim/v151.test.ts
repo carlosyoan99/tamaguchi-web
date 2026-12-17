@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { createWorld, tickWorld } from '../../src/sim/world';
+import { createWorld, summarizeLearning, tickWorld } from '../../src/sim/world';
 
 describe('v1.5.1', () => {
   test('replay: buffer de experiencias se llena y entrena', () => {
@@ -17,5 +17,15 @@ describe('v1.5.1', () => {
       expect(a.cerebro).toBeTruthy();
       expect(a.aprendizaje).toBeTruthy();
     }
+  });
+
+  test('evaluación aprendida-vs-baseline resume el estado real', () => {
+    const world = createWorld(88, 30);
+    tickWorld(world, 480);
+    const summary = summarizeLearning(world);
+    expect(summary.conAprendizaje).toBeGreaterThan(0);
+    expect(Number.isFinite(summary.promedio)).toBe(true);
+    expect(summary.baseline === null || Number.isFinite(summary.baseline)).toBe(true);
+    expect(summary.mejorados + summary.empeorados).toBeLessThanOrEqual(summary.conAprendizaje);
   });
 });

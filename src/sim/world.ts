@@ -701,6 +701,38 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
+export function summarizeLearning(world: World): {
+  conAprendizaje: number;
+  promedio: number;
+  baseline: number | null;
+  mejora: number | null;
+  mejorados: number;
+  empeorados: number;
+} {
+  const vivos = world.animales.filter((a) => a.viva && (a.aprendizaje?.totalUpdates ?? 0) > 0);
+  if (vivos.length === 0) return { conAprendizaje: 0, promedio: 0, baseline: null, mejora: null, mejorados: 0, empeorados: 0 };
+  const promedio = vivos.reduce((s, a) => s + (a.aprendizaje?.averageReward ?? 0), 0) / vivos.length;
+  const withBase = vivos.filter((a) => a.aprendizaje?.baselineAverageReward !== undefined);
+  const baseline = withBase.length
+    ? withBase.reduce((s, a) => s + (a.aprendizaje?.baselineAverageReward ?? 0), 0) / withBase.length
+    : null;
+  let mejorados = 0;
+  let empeorados = 0;
+  for (const a of withBase) {
+    const delta = (a.aprendizaje?.averageReward ?? 0) - (a.aprendizaje?.baselineAverageReward ?? 0);
+    if (delta > 0.001) mejorados += 1;
+    else if (delta < -0.001) empeorados += 1;
+  }
+  return {
+    conAprendizaje: vivos.length,
+    promedio,
+    baseline,
+    mejora: baseline === null ? null : promedio - baseline,
+    mejorados,
+    empeorados,
+  };
+}
+
 export function scoreActions(world: World, animal: Animal, perceptionIndex?: SpatialHashGrid): Candidate[] {
   const n = animal.necesidades;
   const p = animal.personalidad;
