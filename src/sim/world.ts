@@ -292,6 +292,7 @@ export function createWorld(seed: number, count = 100): World {
         medicina: Math.round(l.recursos.medicina * 1.4),
         agua: l.id.startsWith('rio') ? 120 : (l.id.startsWith('bosque') || l.id.startsWith('pradera') ? 45 : 25),
         vegetacion: (l.id.startsWith('pradera') || l.id.startsWith('bosque')) ? 100 : (l.id.startsWith('caza') ? 40 : 20),
+        presas: (l.id.startsWith('caza') || l.id.startsWith('pradera') || l.id.startsWith('bosque')) ? 55 : (l.id.startsWith('rio') ? 25 : 15),
       }]),
     ),
     evolucionStats: [],
@@ -560,12 +561,13 @@ function foodAvailable(world: World, animal: Animal): boolean {
   if (animal.inventario.comida > 0) return true;
   const loc = LOCATIONS[animal.ubicacion];
   const scarcity = world.reglas.escasez / 100;
-  const res = world.recursosUbicacion?.[animal.ubicacion] ?? loc.recursos;
-  const expected = res.comida * (1 - scarcity);
-  // Herbívoros pastan fácil; omnívoros también; carnívoros pueden carroñear si hay suficiente.
+  const res = (world.recursosUbicacion?.[animal.ubicacion] ?? loc.recursos) as any;
+  const expected = (res.comida ?? 0) * (1 - scarcity);
+  const presas = (res.presas ?? 0) * (1 - scarcity);
+  // Herbívoros pastan fácil; omnívoros también; carnívoros dependen de presas/carroña.
   if (animal.especie === 'conejo' || animal.especie === 'ciervo' || animal.especie === 'castor') return expected > 12;
-  if (SPECIES[animal.especie].dieta === 'omnivoro') return expected > 18;
-  return expected > 35;
+  if (SPECIES[animal.especie].dieta === 'omnivoro') return expected > 18 || presas > 20;
+  return presas > 18 || expected > 35;
 }
 
 function actionDuration(action: SimActionId): number {
@@ -1079,23 +1081,28 @@ function finishAction(world: World, animal: Animal, rng: Rng): void {
       break;
     }
     case 'cazar': {
-      const exito = 0.35 + s.caza / 220 + animal.genes.fuerza / 300 - LOCATIONS[animal.ubicacion].riesgo;
-      if (rng() < exito) {
+      const r = world.recursosUbicacion?.[animal.ubicacion] as any;
+      const presas = r?.presas ?? 0;
+      const abundanciaPresas = Math.min(1, presas / 40);
+      const exito = 0.2 + abundanciaPresas * 0.25 + s.caza / 220 + animal.genes.fuerza / 300 - LOCATIONS[animal.ubicacion].riesgo;
+      if (presas >= 6 && rng() < exito) {
         const presa = 2 + (rng() < 0.3 ? 1 : 0);
         animal.inventario.comida += presa;
-        const r = world.recursosUbicacion?.[animal.ubicacion];
-        if (r) r.comida = Math.max(0, r.comida - 0.5);
+        if (r) {
+          r.presas = Math.max(0, (r.presas ?? 0) - (6 + rng() * 6));
+          r.comida = Math.max(0, r.comida - 0.5);
+        }
         animal.necesidades.hambre = clamp100(animal.necesidades.hambre + 4);
         s.caza = clamp100(s.caza + 0.6);
-        remember(animal, world, { tipo: 'comida_lugar', texto: `Cazó con éxito en ${animal.ubicacion}.`, impacto: 3, ubicacion: animal.ubicacion });
+        remember(animal, world, { tipo: 'comida_lugar', texto: `Cazó una presa en ${animal.ubicacion}.`, impacto: 3, ubicacion: animal.ubicacion, resultado: 'exito', que: 'cazar' });
       } else {
-        animal.salud.heridas = clamp100(animal.salud.heridas + 12 + rng() * 18);
+        animal.salud.heridas = clamp100(animal.salud.heridas + 10 + rng() * 16);
         animal.salud.dolor = clamp100(animal.salud.dolor + 10);
-        animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 18);
-        remember(animal, world, { tipo: 'caza_fallida', texto: `Falló una cacería en ${animal.ubicacion}.`, impacto: -4, ubicacion: animal.ubicacion });
+        animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 15);
+        remember(animal, world, { tipo: presas < 6 ? 'sin_comida' : 'caza_fallida', texto: presas < 6 ? `No encontró presas en ${animal.ubicacion}.` : `Falló una cacería en ${animal.ubicacion}.`, impacto: -3, ubicacion: animal.ubicacion, resultado: 'fallo', que: 'cazar' });
         for (const o of world.animales) {
           if (o.id !== animal.id && o.viva && o.ubicacion === animal.ubicacion) {
-            remember(o, world, { tipo: 'peligro', texto: `Vio peligro/cacería fallida en ${animal.ubicacion}.`, impacto: -1, ubicacion: animal.ubicacion, conId: animal.id });
+            remember(o, world, { tipo: 'peligro', texto: `Vio cacería fallida en ${animal.ubicacion}.`, impacto: -1, ubicacion: animal.ubicacion, conId: animal.id, resultado: 'peligro', que: 'señal_peligro' });
           }
         }
       }
@@ -1778,6 +1785,10 @@ function advanceDay(world: World, rng: Rng): void {
       r.agua = Math.max(0, Math.min(140, (r.agua ?? (loc.id.startsWith('rio') ? 120 : 30)) + waterBase * (0.5 + regen) + rain + drought));
       const vegBase = (loc.id.startsWith('pradera') || loc.id.startsWith('bosque')) ? 6 : 1;
       r.vegetacion = Math.max(0, Math.min(140, (r.vegetacion ?? 40) + vegBase * regen + (locClimate === 'lluvia' ? 4 : 0) + (drought ? -5 : 0)));
+      // Presas (cadena alimentaria): regeneran y colapsan con sequía/plaga.
+      const preyBase = (loc.id.startsWith('caza') || loc.id.startsWith('pradera') || loc.id.startsWith('bosque')) ? 5 : (loc.id.startsWith('rio') ? 2 : 0.8);
+      const preyPenalty = drought < 0 ? 3 : world.catastrofe?.tipo === 'plaga' ? 4 : 0;
+      r.presas = Math.max(0, Math.min(120, (r.presas ?? 20) + preyBase * regen - preyPenalty));
     }
   }
   // Presión de consumo por población (fuerza migración cuando se agota).
@@ -1790,6 +1801,11 @@ function advanceDay(world: World, rng: Rng): void {
     if (a.especie === 'conejo' || a.especie === 'ciervo' || a.especie === 'castor') r.vegetacion = Math.max(0, (r.vegetacion ?? 0) - 0.2);
     if (a.accion === 'recolectar' || a.accion === 'comer') r.comida = Math.max(0, r.comida - 0.1);
     if (a.accion === 'beber') r.agua = Math.max(0, (r.agua ?? 0) - 1.2);
+    // Cadena alimentaria: carnívoros/omnívoros presionan presas locales.
+    if (SPECIES[a.especie].dieta !== 'herbivoro') {
+      const pressure = a.accion === 'cazar' ? 0.9 : 0.15;
+      r.presas = Math.max(0, (r.presas ?? 0) - pressure);
+    }
   }
   if (world.catastrofe) {
     world.catastrofe.diasRestantes -= 1;
@@ -1917,11 +1933,13 @@ export function tickWorld(world: World, minutes: number, _foco?: LocationId): Ti
         const deathsTotal = Object.values(causas).reduce((s,n)=>s+n,0);
         const porBiomaVivos: Record<string, number> = {};
         const porBiomaTotal: Record<string, number> = {};
+        const porBiomaMuertes: Record<string, number> = {};
         const linajeCuenta: Record<string, number> = {};
         for (const a of world.animales) {
           const b = biomeForLocation(a.ubicacion).id;
           porBiomaTotal[b] = (porBiomaTotal[b] ?? 0) + 1;
           if (a.viva) porBiomaVivos[b] = (porBiomaVivos[b] ?? 0) + 1;
+          else porBiomaMuertes[b] = (porBiomaMuertes[b] ?? 0) + 1;
         }
         for (const a of vivos) {
           const lin = a.linaje ?? a.especie;
@@ -1929,12 +1947,24 @@ export function tickWorld(world: World, minutes: number, _foco?: LocationId): Ti
         }
         // Tasa de supervivencia por bioma (% vivos/total). Métrica descriptiva, no causalidad.
         const porBioma: Record<string, number> = {};
+        const biomas: Record<string, { vivos: number; total: number; nacimientos: number; muertes: number; supervivenciaPct: number }> = {};
         for (const b of Object.keys(porBiomaTotal)) {
           const total = porBiomaTotal[b] ?? 0;
           const alive = porBiomaVivos[b] ?? 0;
-          porBioma[b] = total > 0 ? Math.round((alive / total) * 100) : 0;
+          const muertesB = porBiomaMuertes[b] ?? 0;
+          const pct = total > 0 ? Math.round((alive / total) * 100) : 0;
+          porBioma[b] = pct;
+          biomas[b] = { vivos: alive, total, nacimientos: 0, muertes: muertesB, supervivenciaPct: pct };
         }
-        const linajeTop = Object.entries(linajeCuenta).sort((a,b)=>b[1]-a[1])[0]?.[0];
+        // Nacimientos por bioma (aprox: crías vivas de generación > 0 nacidas en ubicación actual).
+        for (const a of vivos) {
+          if ((a.generacion ?? 0) > 0 && a.edadDias <= 1) {
+            const b = biomeForLocation(a.ubicacion).id;
+            if (biomas[b]) biomas[b].nacimientos += 1;
+          }
+        }
+        const linajesTop = Object.entries(linajeCuenta).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([linaje, vivosLin]) => ({ linaje, vivos: vivosLin }));
+        const linajeTop = linajesTop[0]?.linaje;
         const withLearning = vivos.filter((a) => (a.aprendizaje?.totalUpdates ?? 0) > 0);
         const avgReward = withLearning.length > 0 ? withLearning.reduce((s,a)=>s+(a.aprendizaje?.averageReward ?? 0),0)/withLearning.length : 0;
         const withBaseline = vivos.filter((a) => a.aprendizaje?.baselineAverageReward !== undefined);
@@ -1957,6 +1987,8 @@ export function tickWorld(world: World, minutes: number, _foco?: LocationId): Ti
           conAprendizaje: withLearning.length,
           aprendizajeBaseline: baselineAvg !== undefined ? Math.round(baselineAvg * 1000) / 1000 : undefined,
           mejoraAprendizaje: mejora !== undefined ? Math.round(mejora * 1000) / 1000 : undefined,
+          biomas,
+          linajesTop,
         }];
       }
     }

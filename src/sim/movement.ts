@@ -123,7 +123,9 @@ function actionLocationCore(world: World, animal: Animal, action: SimActionId, t
       });
     case 'cazar':
       return bestLocation(world, animal, ['caza', 'caza2', 'pradera', 'pradera2', 'bosque'] as LocationId[], (id) => {
-        const prey = id.startsWith('caza') ? 40 : id.startsWith('pradera') ? 20 : 10;
+        const r = res(id) as any;
+        const presas = r.presas ?? 0;
+        const prey = presas * 0.9 + (id.startsWith('caza') ? 15 : id.startsWith('pradera') ? 8 : 4);
         return prey + (1 - LOCATIONS[id].riesgo) * 10;
       });
     case 'construir':

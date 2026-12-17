@@ -184,6 +184,7 @@ function LocationPanel({
         <Bar label="Comida" value={(world.recursosUbicacion?.[loc.id]?.comida) ?? loc.recursos.comida} />
         <Bar label="Agua" value={(world.recursosUbicacion?.[loc.id] as any)?.agua ?? (loc.id.startsWith('rio') ? 100 : 30)} />
         <Bar label="Vegetación" value={(world.recursosUbicacion?.[loc.id] as any)?.vegetacion ?? 30} />
+        <Bar label="Presas" value={(world.recursosUbicacion?.[loc.id] as any)?.presas ?? 20} />
         <Bar label="Materiales" value={(world.recursosUbicacion?.[loc.id]?.materiales) ?? loc.recursos.materiales} />
         <Bar label="Medicina" value={(world.recursosUbicacion?.[loc.id]?.medicina) ?? loc.recursos.medicina} />
       </div>
@@ -1180,7 +1181,8 @@ export function WorldPanel() {
               {evo.length > 1 && <p>Tendencia: {evo.slice(-5).map((e)=>`D${e.dia ?? '?'}:${e.vivos ?? '?'}v/${e.muertes ?? 0}m`).join(' → ')}</p>}
               {last?.genesPromedio && <p>Genes promedio (último): vel {last.genesPromedio.velocidad.toFixed(1)} · res {last.genesPromedio.resistencia.toFixed(1)} · fuerza {last.genesPromedio.fuerza.toFixed(1)} · tam { (last.tamanoPromedio ?? 1).toFixed(2)}</p>}
               {last?.porBioma && <p>Supervivencia por bioma (% vivos/total, descriptivo): {Object.entries(last.porBioma).map(([k,v])=>`${k}: ${v}%`).join(' · ')}</p>}
-              {last?.linajeTop && <p>Linaje con más individuos vivos: {last.linajeTop}</p>}
+              {last?.biomas && <p>Biomas (vivos/total/muertes): {Object.entries(last.biomas).map(([k,v])=>`${k}: ${v.vivos}/${v.total} (muertes ${v.muertes})`).join(' · ')}</p>}
+              {last?.linajeTop && <p>Linaje con más individuos vivos: {last.linajeTop}{last.linajesTop?.length ? ` · Top: ${last.linajesTop.map((l)=>`${l.linaje} (${l.vivos})`).join(', ')}` : ''}</p>}
               {last?.conAprendizaje !== undefined && <p>Aprendizaje: reward promedio {last.aprendizajePromedio ?? 0} · animales con updates {last.conAprendizaje ?? 0}{last.mejoraAprendizaje !== undefined ? ` · mejora vs inicial ${last.mejoraAprendizaje.toFixed(3)}` : ''}</p>}
               {evo.length > 0 && <p>Causas (acumuladas): {Object.entries(evo[evo.length-1]?.causas ?? causas).map(([k,v])=>`${k}: ${v}`).join(' · ') || '—'}</p>}
             </div>
@@ -1219,8 +1221,8 @@ export function WorldPanel() {
           <section className="world-help-card"><h4>Aprendizaje y memoria</h4><p>Después de actuar, el animal compara estado antes/después y obtiene una recompensa. Ajusta pesos (feedback/TD) y guarda memoria episódica (qué pasó, dónde y resultado: comida, agua, peligro, refugio). Esa memoria influye en decisiones y destinos futuros.</p></section>
           <section className="world-help-card"><h4>Habilidades y roles</h4><p>Habilidades: recolección, caza, construcción, medicina, social, combate, enseñanza. Roles: líder, médico, maestro, constructor, recolector, explorador, guardián, cazador, cuidador, mediador, aprendiz. Los roles influyen en comportamiento y apoyo al grupo.</p></section>
           <section className="world-help-card"><h4>Reproducción y herencia</h4><p>Adultos compatibles pueden cortejar y reproducirse. Las crías heredan mezcla de genes/personalidad y cerebro de padres, con mutación pequeña. Así aparecen variantes y evolución entre generaciones.</p></section>
-          <section className="world-help-card"><h4>Clima, zonas y recursos dinámicos</h4><p>Primavera/verano/otoño/invierno y eventos cambian necesidades y riesgos. La comida/agua/materiales se agotan y regeneran por zona según bioma, estación y clima; esto obliga a migrar. Los animales planifican rutas a objetivos (comida/agua/refugio) y replanifican si fallan.</p></section>
-          <section className="world-help-card"><h4>Adaptación y señales</h4><p>El clima/bioma afecta más a unos rasgos que a otros (resistencia, tamaño), generando selección natural. Los animales dejan señales locales simples: al encontrar comida o peligro, otros en la zona lo recuerdan. El Registro muestra evolución, causas de muerte y supervivencia por especie.</p></section>
+          <section className="world-help-card"><h4>Clima, zonas y recursos dinámicos</h4><p>Primavera/verano/otoño/invierno y eventos cambian necesidades y riesgos. La comida/agua/vegetación/materiales/medicina y las presas se agotan y regeneran por zona según bioma, estación y clima; esto obliga a migrar. Los animales planifican rutas a objetivos (comida/agua/refugio) y replanifican si fallan.</p></section>
+          <section className="world-help-card"><h4>Cadena alimentaria y adaptación</h4><p>Los herbívoros dependen de vegetación/comida, los omnívoros usan comida y presas, y los carnívoros dependen de presas/caza. Cazar consume presas locales y su abundancia afecta el éxito. El clima/bioma genera selección natural. El Registro muestra evolución, causas de muerte, supervivencia por especie/bioma y linajes.</p></section>
           <section className="world-help-card"><h4>Controles</h4><p>Espacio pausa, Tab modo, M vista, F seguir, V libre, S guardar, 1/2/3 velocidad, Esc deseleccionar. Desde Administrar puedes crear, curar, alimentar, mover, mutar o forzar eventos.</p></section>
           <section className="world-help-card"><h4>Ejemplos visuales</h4><p>🐰 herbívoro (pradera/bosque) · 🦌 herbívoro veloz · 🐺 carnívoro de manada · 🦊 omnívoro curioso · 🦫 constructor de río · 🦉 nocturno volador · 🦝 oportunista · 🐻 fuerte/solitario. Los colores/tamaños varían por fenotipo heredado.</p></section>
           <section className="world-help-card"><h4>Consejo de supervivencia</h4><p>Si una población baja, revisa agua (río), comida local y clima. En sequía/frío los animales consumen más: conviene dar recursos, refugio o moverlos a zonas seguras.</p></section>

@@ -375,4 +375,17 @@ describe('simulación del mundo', () => {
     expect(world.animales).toHaveLength(60);
     expect(world.animales.every((a) => Number.isFinite(a.salud.vida))).toBe(true);
   });
+
+  test('incluye presas y métricas por bioma/linaje', () => {
+    const world = createWorld(99, 24);
+    const loc = world.recursosUbicacion['pradera'] as any;
+    expect(typeof loc.presas).toBe('number');
+    expect(loc.presas).toBeGreaterThan(0);
+    tickWorld(world, 24 * 60 * 2);
+    const last = (world.evolucionStats ?? []).at(-1) as any;
+    expect(last).toBeTruthy();
+    expect(last.biomas).toBeTruthy();
+    expect(Array.isArray(last.linajesTop)).toBe(true);
+    expect(last.linajesTop.length).toBeGreaterThan(0);
+  });
 });

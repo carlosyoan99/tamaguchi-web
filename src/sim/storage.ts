@@ -86,6 +86,7 @@ export function deserializeWorld(raw: string): World | null {
       ...l.recursos,
       agua: l.id.startsWith('rio') ? 120 : (l.id.startsWith('bosque') || l.id.startsWith('pradera') ? 45 : 25),
       vegetacion: (l.id.startsWith('pradera') || l.id.startsWith('bosque')) ? 100 : (l.id.startsWith('caza') ? 40 : 20),
+      presas: (l.id.startsWith('caza') || l.id.startsWith('pradera') || l.id.startsWith('bosque')) ? 55 : (l.id.startsWith('rio') ? 25 : 15),
     }])) as World['recursosUbicacion'];
     const parsedResources = asObject(parsed.recursosUbicacion);
     const recursosUbicacion = { ...defaultResources };
@@ -101,6 +102,7 @@ export function deserializeWorld(raw: string): World | null {
           medicina: safeNum(r.medicina, def.medicina, 0, 9999),
           agua: safeNum((r as any).agua, def.agua ?? 30, 0, 9999),
           vegetacion: safeNum((r as any).vegetacion, def.vegetacion ?? 30, 0, 9999),
+          presas: safeNum((r as any).presas, (def as any).presas ?? 20, 0, 9999),
         } as any;
       }
     }
