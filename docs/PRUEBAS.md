@@ -13,7 +13,10 @@ npx playwright test --project=firefox   # smoke E2E 3D (requiere Firefox de Play
 ## Integración continua
 
 - `.github/workflows/tests.yml`: `npm run lint`, `npm test`, `npm run build` y smoke E2E
-  Playwright+Firefox en cada push/PR.
+  Playwright+Firefox en cada push/PR. El job E2E fija `ubuntu-24.04` (Playwright 1.56
+  no soporta `ubuntu-26.04`) e instala Mesa (`libgl1-mesa-dri`, `libegl-mesa0`) con
+  `LIBGL_ALWAYS_SOFTWARE=1` y `PLAYWRIGHT_SOFTWARE_WEBGL=1` para que Firefox headless
+  cree el contexto WebGL en el runner sin GPU.
 - `.github/workflows/heavy.yml`: corrida pesada de Fase 5 (multi-semilla, nacimientos,
   generación e invariantes) semanal (lunes 03:00 UTC) o manual con `workflow_dispatch`.
   La laptop local solo ejecuta la versión corta; la pesada se lanza en GitHub:

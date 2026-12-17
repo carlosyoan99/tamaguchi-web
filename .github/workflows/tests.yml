@@ -42,9 +42,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps firefox
-      - name: Mesa software para WebGL sin GPU
-        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl-mesa0 libglx-mesa0
-      - run: npx playwright test --project=firefox
+      - name: Mesa + Xvfb para WebGL sin GPU
+        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl-mesa0 libglx-mesa0 xvfb
+      # Firefox sin GPU no crea WebGL en modo headless: se ejecuta con Xvfb y
+      # Mesa llvmpipe (LIBGL_ALWAYS_SOFTWARE) para tener un contexto real.
+      - run: xvfb-run -a -s "-screen 0 1440x900x24" npx playwright test --project=firefox --headed
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           MOZ_WEBRENDER: '1'
