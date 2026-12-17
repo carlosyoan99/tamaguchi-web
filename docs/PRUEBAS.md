@@ -25,6 +25,9 @@ npx playwright test --project=firefox   # smoke E2E 3D (requiere Firefox de Play
   FASE5_HEAVY=1 FASE5_SEEDS=501,502,503 FASE5_DAYS=6 FASE5_COUNT=50 \
     npx vitest run tests/sim/fase5-regression.test.ts
   ```
+- `.github/workflows/benchmark.yml`: benchmark 100/200/500/1000 + comparador
+  determinista entre versiones (manual `workflow_dispatch`). Sube `benchmark.txt`,
+  `compare-versions.md` y `compare-versions.json` como artefacto.
 
 - `.github/workflows/deploy.yml`: build y publicación en GitHub Pages.
 

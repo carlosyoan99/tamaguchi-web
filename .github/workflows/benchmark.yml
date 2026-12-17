@@ -1,0 +1,59 @@
+name: Benchmark / compare versions
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 'Ref base para comparar (default: c7be225 / v1.5.1)'
+        required: false
+        default: 'c7be225'
+      seed:
+        description: 'Semilla escenario natural'
+        required: false
+        default: '501'
+      count:
+        description: 'Animales escenario natural'
+        required: false
+        default: '24'
+      days:
+        description: 'Días escenario natural'
+        required: false
+        default: '2'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Benchmark y comparación determinista
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Benchmark simulación (100/200/500/1000)
+        run: npx vitest run tests/sim/benchmark.test.ts --reporter=verbose 2>&1 | tee benchmark.txt
+      - name: Comparador determinista entre versiones
+        env:
+          BASE_REF: ${{ github.event.inputs.base_ref || 'c7be225' }}
+          SEED: ${{ github.event.inputs.seed || '501' }}
+          COUNT: ${{ github.event.inputs.count || '24' }}
+          DAYS: ${{ github.event.inputs.days || '2' }}
+        run: |
+          node scripts/compare-versions.mjs --base "$BASE_REF" --label "${GITHUB_SHA::7}" --seed "$SEED" --count "$COUNT" --days "$DAYS" | tee compare-versions.md
+          node scripts/compare-versions.mjs --base "$BASE_REF" --label "${GITHUB_SHA::7}" --seed "$SEED" --count "$COUNT" --days "$DAYS" --json > compare-versions.json
+      - name: Subir artefactos
+        uses: actions/upload-artifact@v6
+        with:
+          name: benchmark-${{ github.sha }}
+          path: |
+            benchmark.txt
+            compare-versions.md
+            compare-versions.json
+          retention-days: 30
