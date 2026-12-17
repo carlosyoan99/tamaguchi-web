@@ -168,13 +168,19 @@ function actionLocationCore(world: World, animal: Animal, action: SimActionId, t
         const hasFoodMemory = o.memoria.slice(-6).some((m) => (m.tipo === 'comida_lugar' || m.tipo === 'agua_lugar') && (m.impacto ?? 0) > 0);
         if (hasFoodMemory || o.inventario.comida > 1) allyFood.set(o.ubicacion, (allyFood.get(o.ubicacion) ?? 0) + 6);
       }
+      const nowMin = world.dia * 1440 + world.minuto;
+      const avoid = animal.memoriaTrabajo?.evitarUbicacion;
+      const avoidActive = avoid && (animal.memoriaTrabajo?.evitarHastaMinuto ?? 0) > nowMin;
       return bestLocation(world, animal, LOCATION_LIST.map((l) => l.id), (id) => {
-        const r = res(id);
+        const r = res(id) as any;
         const novelty = visited.has(id) ? 0 : 30;
         const socialCue = allyFood.get(id) ?? 0;
-        const needWater = animal.necesidades.sed > 60 ? (id.startsWith('rio') ? 25 : 0) : 0;
-        const needFood = animal.necesidades.hambre > 60 ? r.comida * 0.5 : r.comida * 0.2;
-        return novelty + needFood + r.materiales * 0.15 + (1 - LOCATIONS[id].riesgo) * 15 + socialCue + needWater + memoryBonus(animal, 'comer', id) * 0.2;
+        const agua = r.agua ?? (id.startsWith('rio') ? 100 : 0);
+        const needWater = animal.necesidades.sed > 45 ? agua * 0.35 + (id.startsWith('rio') ? 20 : 0) : agua * 0.05;
+        const needFood = animal.necesidades.hambre > 45 ? (r.comida ?? 0) * 0.45 : (r.comida ?? 0) * 0.15;
+        const pressureEscape = (animal.necesidades.seguridad > 60 || animal.salud.heridas > 25) ? (1 - LOCATIONS[id].riesgo) * 25 : (1 - LOCATIONS[id].riesgo) * 10;
+        const avoidPenalty = avoidActive && id === avoid ? -60 : 0;
+        return novelty + needFood + needWater + (r.materiales ?? 0) * 0.1 + pressureEscape + socialCue + avoidPenalty + memoryBonus(animal, 'comer', id) * 0.2;
       });
     }
     case 'deambular':
