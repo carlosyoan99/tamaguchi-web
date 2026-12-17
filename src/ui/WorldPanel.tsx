@@ -575,6 +575,9 @@ export function WorldPanel() {
     totalAnimals: number;
     modelsLoaded: number;
     lods: [number, number, number, number];
+    frameMsAvg: number;
+    frameMsP95: number;
+    frameMsMax: number;
   } | null>(null);
   const teleportAnimal = useWorld((s) => s.teleportAnimal);
   const giveWorldResources = useWorld((s) => s.giveWorldResources);
@@ -821,21 +824,28 @@ export function WorldPanel() {
         {(() => {
           const vivos = world.animales.filter((a) => a.viva);
           if (!vivos.length) return null;
-          const avgGen = vivos.reduce((s,a)=>s+(a.generacion??0),0)/vivos.length;
-          const maxGen = vivos.reduce((m,a)=>Math.max(m,a.generacion??0),0);
-          const avgFit = vivos.reduce((s,a)=>s+(a.aprendizaje?.fitness??0),0)/vivos.length;
+          const avgGen = vivos.reduce((s, a) => s + (a.generacion ?? 0), 0) / vivos.length;
+          const maxGen = vivos.reduce((m, a) => Math.max(m, a.generacion ?? 0), 0);
+          const avgFit = vivos.reduce((s, a) => s + (a.aprendizaje?.fitness ?? 0), 0) / vivos.length;
+          const conApr = vivos.filter((a) => (a.aprendizaje?.totalUpdates ?? 0) > 0);
+          const ganancia = conApr.length
+            ? conApr.reduce((s, a) => s + ((a.aprendizaje?.averageReward ?? 0) - (a.aprendizaje?.baselineAverageReward ?? 0)), 0) /
+              conApr.length
+            : 0;
           return (
             <>
               <span><strong>{avgGen.toFixed(1)}</strong> gen media</span>
               <span><strong>{maxGen}</strong> gen máx</span>
-              <span><strong>{(avgFit*100).toFixed(0)}%</strong> fitness</span>
+              <span><strong>{(avgFit * 100).toFixed(0)}%</strong> fitness</span>
+              <span><strong>{ganancia >= 0 ? '+' : ''}{ganancia.toFixed(3)}</strong> aprendizaje</span>
             </>
           );
         })()}
         {modo === 'administrar' && renderStats && (
           <span>
             <strong>{renderStats.drawCalls}</strong> llamadas · {renderStats.visibleAnimals}/{renderStats.totalAnimals} visibles ·{' '}
-            {renderStats.modelsLoaded} con GLB · LOD {renderStats.lods.slice(0, 3).join('/')}
+            {renderStats.modelsLoaded} con GLB · LOD {renderStats.lods.slice(0, 3).join('/')} ·{' '}
+            {renderStats.frameMsAvg.toFixed(1)}ms avg / {renderStats.frameMsP95.toFixed(1)}ms p95 / {renderStats.frameMsMax.toFixed(1)}ms máx
           </span>
         )}
         {world.catastrofe && (

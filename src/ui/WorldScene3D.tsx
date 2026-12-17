@@ -40,6 +40,9 @@ interface Props {
     totalAnimals: number;
     modelsLoaded: number;
     lods: [number, number, number, number];
+    frameMsAvg: number;
+    frameMsP95: number;
+    frameMsMax: number;
   }) => void;
 }
 
@@ -855,7 +858,10 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
       totalAnimals: number;
       modelsLoaded: number;
       lods: [number, number, number, number];
-    } = { drawCalls: 0, visibleAnimals: 0, totalAnimals: 0, modelsLoaded: 0, lods: [0, 0, 0, 0] };
+      frameMsAvg: number;
+      frameMsP95: number;
+      frameMsMax: number;
+    } = { drawCalls: 0, visibleAnimals: 0, totalAnimals: 0, modelsLoaded: 0, lods: [0, 0, 0, 0], frameMsAvg: 0, frameMsP95: 0, frameMsMax: 0 };
 
     // Una carga por especie; los animales creados después reutilizan el clon.
     const attachModel = async (view: AnimalView, animal: Animal, desiredKey: string) => {
@@ -1028,10 +1034,12 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     const flyUp = new THREE.Vector3(0, 1, 0);
     const flyLook = new THREE.Vector3();
     let wasLibre = false;
-    let fpsFrames = 0;
     let frameCount = 0;
     let fpsStart = performance.now();
+    let fpsFrames = 0;
     let lastFps = 60;
+    let frameMsSamples: number[] = [];
+    let lastFrameAt = performance.now();
     // Colisionadores de objetos estáticos (árboles, rocas, construcciones, postes).
     scene.traverse((obj) => {
       if (!(obj as THREE.Mesh).isMesh) return;
@@ -1113,6 +1121,10 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
     const animate = () => {
       frame = requestAnimationFrame(animate);
       frameCount += 1;
+      const nowFrame = performance.now();
+      const frameMs = nowFrame - lastFrameAt;
+      lastFrameAt = nowFrame;
+      if (frameCount > 1 && Number.isFinite(frameMs) && frameMs >= 0) frameMsSamples.push(frameMs);
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
       cloudGroup.position.x = Math.sin(t * 0.015) * 2.2;
@@ -1269,14 +1281,22 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
           if (view.group.visible) visibleAnimals += 1;
           if (view.model) modelsLoaded += 1;
         }
+        const sortedMs = [...frameMsSamples].sort((a, b) => a - b);
+        const frameMsAvg = sortedMs.length ? sortedMs.reduce((s, v) => s + v, 0) / sortedMs.length : 0;
+        const frameMsP95 = sortedMs.length ? sortedMs[Math.min(sortedMs.length - 1, Math.floor(sortedMs.length * 0.95))] : 0;
+        const frameMsMax = sortedMs.length ? sortedMs[sortedMs.length - 1] : 0;
         stats = {
           drawCalls: renderer.info.render.calls,
           visibleAnimals,
           totalAnimals: views.size,
           modelsLoaded,
           lods: [...lodCounts] as [number, number, number, number],
+          frameMsAvg,
+          frameMsP95,
+          frameMsMax,
         };
         onStatsRef.current?.(stats);
+        frameMsSamples = [];
         // Presupuesto: con muchas llamadas se quitan las sombras de animales,
         // pero el terreno y los edificios conservan las suyas.
         if (stats.drawCalls > 500) animalShadows = false;
