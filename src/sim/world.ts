@@ -911,10 +911,9 @@ export function scoreActions(
     );
   }
   // Pedir ayuda: si está herido o enfermo y hay alguien empático cerca.
-  const helper = world.animales.find(
+  const helper = living(world).find(
     (other) =>
       other.id !== animal.id &&
-      other.viva &&
       other.ubicacion === animal.ubicacion &&
       other.personalidad.empatia > 40 &&
       other.salud.vida > 60,
@@ -923,10 +922,9 @@ export function scoreActions(
     list.push(candidate(animal, 'pedir_ayuda', 14 + (100 - animal.salud.vida) * 0.45, helper));
   }
   // Mediar: si hay conflicto en la misma locación.
-  const rivalForMediation = world.animales.find(
+  const rivalForMediation = living(world).find(
     (other) =>
       other.id !== animal.id &&
-      other.viva &&
       other.ubicacion === animal.ubicacion &&
       (rel(animal, other).rencor > 20 || other.relaciones[animal.id]?.rencor > 20) &&
       s.mediacion > 20,
@@ -1436,10 +1434,10 @@ function leaderScore(_world: World, a: Animal): number {
 }
 
 function pickLeader(world: World, animal: Animal): Animal | null {
-  const pool = world.animales.filter((o) => o.viva && o.id !== animal.id && o.especie === animal.especie);
   let best: Animal | null = null;
   let bestScore = -Infinity;
-  for (const o of pool) {
+  for (const o of living(world)) {
+    if (o.id === animal.id || o.especie !== animal.especie) continue;
     const rel = animal.relaciones[o.id];
     const known = o.ubicacion === animal.ubicacion || (rel && (rel.confianza > 5 || rel.familiaridad > 10 || rel.afecto > 5));
     if (!known) continue;
@@ -1456,26 +1454,34 @@ function socialLearningTarget(world: World, animal: Animal): { location: Locatio
   // Observación explícita: seguir líder exitoso del mismo grupo/especie.
   const leader = pickLeader(world, animal);
   if (leader) {
-    const mem = [...leader.memoria].slice(-16).reverse().find((m) => (thirsty ? (m.tipo==='agua_lugar'||m.tipo==='agua') : (m.tipo==='comida_lugar'||m.tipo==='comida' || m.tipo==='caza')) && (m.impacto ?? 0) > 0 && m.ubicacion);
-    if (mem?.ubicacion) {
-      const imitateAction = (mem.tipo === 'caza' ? 'cazar' : thirsty ? 'beber' : 'comer') as SimActionId;
-      return { location: mem.ubicacion, name: leader.nombre, id: leader.id, kind: thirsty ? 'agua' : 'comida', leaderId: leader.id, imitateAction };
+    for (let i = leader.memoria.length - 1; i >= Math.max(0, leader.memoria.length - 16); i--) {
+      const m = leader.memoria[i];
+      const ok = (thirsty ? (m.tipo === 'agua_lugar' || m.tipo === 'agua') : (m.tipo === 'comida_lugar' || m.tipo === 'comida' || m.tipo === 'caza')) && (m.impacto ?? 0) > 0 && m.ubicacion;
+      if (ok && m.ubicacion) {
+        const imitateAction = (m.tipo === 'caza' ? 'cazar' : thirsty ? 'beber' : 'comer') as SimActionId;
+        return { location: m.ubicacion, name: leader.nombre, id: leader.id, kind: thirsty ? 'agua' : 'comida', leaderId: leader.id, imitateAction };
+      }
     }
     if (leader.ubicacion === animal.ubicacion && ((hungry && leader.inventario.comida > 1) || (thirsty && leader.ubicacion.startsWith('rio')))) {
       return { location: leader.ubicacion, name: leader.nombre, id: leader.id, kind: thirsty ? 'agua' : 'comida', leaderId: leader.id, imitateAction: thirsty ? 'beber' : 'comer' };
     }
   }
-  // Fallback: cualquier conocido cercano.
-  const pool = world.animales.filter((o) => o.viva && o.id !== animal.id);
-  const ordered = [
-    ...pool.filter((o) => o.ubicacion === animal.ubicacion),
-    ...pool.filter((o) => o.ubicacion !== animal.ubicacion && ((animal.relaciones[o.id]?.confianza ?? 0) > 10 || (animal.relaciones[o.id]?.familiaridad ?? 0) > 15)),
-  ].slice(0, 40);
-  for (const o of ordered) {
+  // Fallback: cualquier conocido cercano (limitado para no escanear todo el mundo).
+  let checked = 0;
+  for (const o of living(world)) {
+    if (o.id === animal.id) continue;
     const same = o.ubicacion === animal.ubicacion;
-    const mem = [...o.memoria].slice(-12).reverse().find((m) => (thirsty ? (m.tipo==='agua_lugar'||m.tipo==='agua') : (m.tipo==='comida_lugar'||m.tipo==='comida')) && (m.impacto ?? 0) > 0 && m.ubicacion);
-    if (mem?.ubicacion) return { location: mem.ubicacion, name: o.nombre, id: o.id, kind: thirsty ? 'agua' : 'comida' };
-    if (same && ((hungry && o.inventario.comida > 1) || (thirsty && (o.ubicacion.startsWith('rio'))))) {
+    const related = same || (animal.relaciones[o.id]?.confianza ?? 0) > 10 || (animal.relaciones[o.id]?.familiaridad ?? 0) > 15;
+    if (!related) continue;
+    checked++;
+    if (checked > 40) break;
+    for (let i = o.memoria.length - 1; i >= Math.max(0, o.memoria.length - 12); i--) {
+      const m = o.memoria[i];
+      if ((thirsty ? (m.tipo === 'agua_lugar' || m.tipo === 'agua') : (m.tipo === 'comida_lugar' || m.tipo === 'comida')) && (m.impacto ?? 0) > 0 && m.ubicacion) {
+        return { location: m.ubicacion, name: o.nombre, id: o.id, kind: thirsty ? 'agua' : 'comida' };
+      }
+    }
+    if (same && ((hungry && o.inventario.comida > 1) || (thirsty && o.ubicacion.startsWith('rio')))) {
       return { location: o.ubicacion, name: o.nombre, id: o.id, kind: thirsty ? 'agua' : 'comida' };
     }
   }
@@ -1623,15 +1629,16 @@ function applyLocationRisk(world: World, animal: Animal, rng: Rng): void {
     animal.salud.dolor = clamp100(animal.salud.dolor + 8);
     animal.necesidades.seguridad = clamp100(animal.necesidades.seguridad + 25);
     remember(animal, world, { tipo: 'emboscada', texto: `Sufrió una emboscada en ${animal.ubicacion}.`, impacto: -5, ubicacion: animal.ubicacion, resultado: 'peligro', que: 'peligro' });
-    for (const o of world.animales) {
-      if (o.id !== animal.id && o.viva && o.ubicacion === animal.ubicacion) {
+    for (const o of living(world)) {
+      if (o.id !== animal.id && o.ubicacion === animal.ubicacion) {
         remember(o, world, { tipo: 'peligro', conId: animal.id, texto: `Vio una emboscada en ${animal.ubicacion}.`, impacto: -2, ubicacion: animal.ubicacion, resultado: 'peligro', que: 'señal_peligro' });
       }
     }
     return;
   }
   if (animal.ubicacion === 'cueva') {
-    const crowding = world.animales.filter((a) => a.viva && a.ubicacion === 'cueva').length;
+    let crowding = 0;
+    for (const a of living(world)) if (a.ubicacion === 'cueva') crowding++;
     if (crowding > 8 && rng() < 0.00004) {
       animal.salud.infeccion = clamp100(animal.salud.infeccion + 5);
       remember(animal, world, { tipo: 'infeccion', texto: 'Se infectó por el hacinamiento en la cueva.', impacto: -4 });
