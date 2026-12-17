@@ -28,6 +28,7 @@ Plan de reconciliación con el diseño original: [`PLAN_RECONCILIACION.md`](./PL
 | v1.5.1      | Consolidación auditoría Evo2 | Cerrada | [1.5.1.md](./versions/1.5.1.md) |
 | v1.5.2      | Cierre auditoría v1.5 | Cerrada | [1.5.2.md](./versions/1.5.2.md) |
 | v1.5.3      | Comparador Fase 5 y docs | Cerrada | [1.5.3.md](./versions/1.5.3.md) |
+| v1.6.0      | Rendimiento real, ecosistema e inteligencia | Planificada | [1.6.0.md](./versions/1.6.0.md) |
 | v0.7.0      | Nube y social (opt-in)          | Post-1.0      | [0.7.0.md](./versions/0.7.0.md)   |
 | v0.8.0      | i18n, a11y y audio              | Post-1.0      | [0.8.0.md](./versions/0.8.0.md)   |
 
@@ -46,9 +47,14 @@ Plan de reconciliación con el diseño original: [`PLAN_RECONCILIACION.md`](./PL
 | --- | --- | --- |
 | v1.4.0 | Memoria episódica, recursos dinámicos, planificación/replanificación, adaptación, señales locales y colisiones 3D | Cerrada |
 | v1.4.1 | Pruebas de profundidad, agua/vegetación en UI, observación social acotada y saneo de storage | Cerrada |
-| v1.5.1 | Auditoría Evo2 P1–P7: foco desacoplado, fitness heredado, replay TD, clima regional, relaciones dispersas y métricas honestas | Cerrada |
+| v1.5.1 | Auditoría Evo2 P1–P7: foco desacoplado, fitness heredado, replay TD, clima regional, relaciones dispersas, métricas honestas | Cerrada |
 | v1.5.2 | TD social, reproducción real, colisiones robustas, benchmark 100–1000, CI/E2E Playwright+Firefox y evidencia pesada multi-semilla | Cerrada |
 | v1.5.3 | Comparador determinista v1.5.1→actual, benchmark con memoria/latencia por tick y documentación alineada | Cerrada |
+
+## Línea 1.6 (planificada)
+| Entrega | Contenido | Estado |
+| --- | --- | --- |
+| v1.6.0 | Perfilado/render 1000 animales en navegador real, fluidez 3D, ecosistema/presas/migración, memoria de trabajo, evaluación aprendida-vs-baseline y limpieza de warnings | Planificada |
 
 ## Estado de v0.6.2 frente al cierre de reconciliación
 

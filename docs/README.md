@@ -65,6 +65,8 @@ Tú observas y administras. No hay backend, no hay LLM, no hay telemetría: todo
   zonas densas, benchmark, CI/E2E y evidencia pesada multi-semilla).
 - v1.5.3: comparador determinista v1.5.1→actual (Fase 5), benchmark con memoria
   y latencia por tick, y documentación alineada con el Mundo 3D actual.
+- v1.6.0: planificada (rendimiento real 3D, ecosistema/presas/migración, memoria
+  de trabajo, evaluación aprendida-vs-baseline y limpieza de calidad).
 - v0.7.0/v0.8.0: nube/social opt-in, i18n y audio, **posteriores a 1.0**.
 
 ## Reglas del proyecto
