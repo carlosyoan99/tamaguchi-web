@@ -65,6 +65,7 @@ export function countPerceived(
   observer: Animal,
   animals: Animal[],
   index?: SpatialHashGrid,
+  byId?: Map<string, Animal>,
 ): { visible: number; heard: number; smelled: number } {
   let visible = 0;
   let heard = 0;
@@ -72,13 +73,14 @@ export function countPerceived(
   const senses = SENSES[observer.especie];
   const maxR = Math.max(senses.vista, senses.oido, senses.olfato);
   const pos = animalPosition3D(observer);
-  const candidates = index ? index.queryRadius(pos.x, pos.y, pos.z, maxR).map((i) => i.id) : null;
+  const candidates = index ? index.queryRadius(pos.x, pos.y, pos.z, maxR) : null;
   if (candidates) {
-    const byId = new Map(animals.map((a) => [a.id, a]));
-    for (const id of candidates) {
+    const lookup = byId ?? new Map(animals.map((a) => [a.id, a]));
+    for (const item of candidates) {
+      const id = item.id;
       if (id === observer.id) continue;
-      const other = byId.get(id);
-      if (!other) continue;
+      const other = lookup.get(id);
+      if (!other || !other.viva) continue;
       const p = perceive(observer, other);
       if (p.visible) visible += 1;
       if (p.oido) heard += 1;
@@ -87,7 +89,7 @@ export function countPerceived(
     return { visible, heard, smelled };
   }
   for (const other of animals) {
-    if (other.id === observer.id) continue;
+    if (other.id === observer.id || !other.viva) continue;
     const p = perceive(observer, other);
     if (p.visible) visible += 1;
     if (p.oido) heard += 1;

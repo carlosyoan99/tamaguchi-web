@@ -406,7 +406,15 @@ export function logEvent(world: World, tipo: WorldEvent['tipo'], texto: string):
 }
 
 function living(world: World): Animal[] {
-  return world.animales.filter((a) => a.viva);
+  const c = (world as any)._aliveCache as { dia: number; minuto: number; arr: Animal[] } | undefined;
+  if (c && c.dia === world.dia && c.minuto === world.minuto) return c.arr;
+  const arr = world.animales.filter((a) => a.viva);
+  (world as any)._aliveCache = { dia: world.dia, minuto: world.minuto, arr };
+  return arr;
+}
+
+function invalidateAliveCache(world: World): void {
+  delete (world as any)._aliveCache;
 }
 
 export function isAdult(animal: Animal): boolean {
@@ -459,12 +467,16 @@ function distanceLocation(a: LocationId, b: LocationId): number {
 }
 
 function nearest(_world: World, animal: Animal, candidates: Animal[]): Animal | null {
-  if (!candidates.length) return null;
-  return [...candidates].sort((a, b) => {
-    const da = distanceLocation(animal.ubicacion, a.ubicacion);
-    const db = distanceLocation(animal.ubicacion, b.ubicacion);
-    return da - db || a.id.localeCompare(b.id);
-  })[0];
+  let best: Animal | null = null;
+  let bestD = Infinity;
+  for (const c of candidates) {
+    const d = distanceLocation(animal.ubicacion, c.ubicacion);
+    if (d < bestD || (d === bestD && best && c.id.localeCompare(best.id) < 0)) {
+      best = c;
+      bestD = d;
+    }
+  }
+  return best;
 }
 
 function biomeFitness(world: World, animal: Animal): number {
@@ -495,14 +507,14 @@ function findMate(world: World, animal: Animal): Animal | null {
   if (!candidates.length) return null;
   // Selección por aptitud al bioma actual + cercanía.
   const here = animal.ubicacion;
-  candidates.sort((a,b) => {
-    const da = Math.abs((LOCATIONS[here].x ?? 0) - (LOCATIONS[a.ubicacion].x ?? 0)) + Math.abs((LOCATIONS[here].y ?? 0) - (LOCATIONS[a.ubicacion].y ?? 0));
-    const db = Math.abs((LOCATIONS[here].x ?? 0) - (LOCATIONS[b.ubicacion].x ?? 0)) + Math.abs((LOCATIONS[here].y ?? 0) - (LOCATIONS[b.ubicacion].y ?? 0));
-    const sa = biomeFitness(world, a) + (a.ubicacion === here ? 0.2 : 0) - da * 0.01;
-    const sb = biomeFitness(world, b) + (b.ubicacion === here ? 0.2 : 0) - db * 0.01;
-    return sb - sa;
-  });
-  return candidates[0] ?? null;
+  let best: Animal | null = null;
+  let bestS = -Infinity;
+  for (const c of candidates) {
+    const da = Math.abs((LOCATIONS[here].x ?? 0) - (LOCATIONS[c.ubicacion].x ?? 0)) + Math.abs((LOCATIONS[here].y ?? 0) - (LOCATIONS[c.ubicacion].y ?? 0));
+    const s = biomeFitness(world, c) + (c.ubicacion === here ? 0.2 : 0) - da * 0.01;
+    if (s > bestS) { bestS = s; best = c; }
+  }
+  return best;
 }
 
 function findInjured(world: World, animal: Animal): Animal | null {
@@ -648,12 +660,17 @@ function candidate(_animal: Animal, action: SimActionId, score: number, target: 
 
 /** Puntúa todas las acciones disponibles. Exportado para el inspector y tests. */
 /** Entradas de la red neuronal: necesidades, salud, personalidad y noche. */
-export function brainInputsFor(world: World, animal: Animal, perceptionIndex?: SpatialHashGrid): number[] {
+export function brainInputsFor(
+  world: World,
+  animal: Animal,
+  perceptionIndex?: SpatialHashGrid,
+  byId?: Map<string, Animal>,
+): number[] {
   const n = animal.necesidades;
   const h = animal.salud;
   const p = animal.personalidad;
   const night = world.minuto >= 20 * 60 || world.minuto < 6 * 60;
-  const perceived = countPerceived(animal, world.animales, perceptionIndex).visible;
+  const perceived = countPerceived(animal, world.animales, perceptionIndex, byId).visible;
   const resources = Math.min(1, (animal.inventario.comida + animal.inventario.materiales + animal.inventario.medicina) / 5);
   const risk = LOCATIONS[animal.ubicacion].riesgo;
   const recentMemory = animal.memoria.length > 0
@@ -735,7 +752,12 @@ export function summarizeLearning(world: World): {
   };
 }
 
-export function scoreActions(world: World, animal: Animal, perceptionIndex?: SpatialHashGrid): Candidate[] {
+export function scoreActions(
+  world: World,
+  animal: Animal,
+  perceptionIndex?: SpatialHashGrid,
+  byId?: Map<string, Animal>,
+): Candidate[] {
   const n = animal.necesidades;
   const p = animal.personalidad;
   const s = animal.habilidades;
@@ -922,7 +944,7 @@ export function scoreActions(world: World, animal: Animal, perceptionIndex?: Spa
 
   // Cada animal tiene su propia red neuronal. Sus salidas sesgan la utilidad
   // sin sustituir las necesidades ni las relaciones.
-  const brainOutputs = evaluateBrain(animal.cerebro, brainInputsFor(world, animal, perceptionIndex));
+  const brainOutputs = evaluateBrain(animal.cerebro, brainInputsFor(world, animal, perceptionIndex, byId));
   const minU = list.reduce((m, c) => Math.min(m, c.score), Infinity);
   const maxU = list.reduce((m, c) => Math.max(m, c.score), -Infinity);
   const rangeU = Math.max(1e-6, maxU - minU);
@@ -1460,11 +1482,17 @@ function socialLearningTarget(world: World, animal: Animal): { location: Locatio
   return null;
 }
 
-function beginLearningFor(world: World, animal: Animal, action: SimActionId, perceptionIndex?: SpatialHashGrid): void {
+function beginLearningFor(
+  world: World,
+  animal: Animal,
+  action: SimActionId,
+  perceptionIndex?: SpatialHashGrid,
+  byId?: Map<string, Animal>,
+): void {
   const learning = animal.aprendizaje;
   if (!learning) return;
   learning.pending = {
-    inputs: brainInputsFor(world, animal, perceptionIndex),
+    inputs: brainInputsFor(world, animal, perceptionIndex, byId),
     action,
     actionIndex: BRAIN_OUTPUTS.indexOf(action as (typeof BRAIN_OUTPUTS)[number]),
     prevNeeds: {
@@ -1514,7 +1542,13 @@ function updateWorkingMemory(world: World, animal: Animal, action: SimActionId, 
   };
 }
 
-function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
+function decideAndStart(
+  world: World,
+  animal: Animal,
+  rng: Rng,
+  perceptionIndex?: SpatialHashGrid,
+  byId?: Map<string, Animal>,
+): void {
   const forced = survivalOverride(world, animal);
   // Aprendizaje social por observación: seguir a líder/exitoso e imitar conducta.
   // Si hay emergencia, también puede seguir a líder que conozca recurso (imitación útil).
@@ -1536,7 +1570,7 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
       remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Siguió a ${social.name} hacia ${social.location} para ${social.kind} (imitación).`, impacto: 2, ubicacion: animal.ubicacion, donde: social.location, resultado: 'exito', que: 'seguir_lider' });
       animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `seguimiento/imitación: ${social.name}`, puntuaciones: [{ accion: action, score: 920 }] };
       updateWorkingMemory(world, animal, action, null, `seguir a ${social.name}`);
-      beginLearningFor(world, animal, action, perceptionIndex);
+      beginLearningFor(world, animal, action, perceptionIndex, byId);
       startAction(world, animal, action, null);
       if (animal.aprendizaje) animal.aprendizaje.pendingImitation = action;
       return;
@@ -1545,12 +1579,12 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
     remember(animal, world, { tipo: 'observacion', conId: social.id, texto: `Imitó a ${social.name} haciendo ${action} en ${animal.ubicacion}.`, impacto: 1, ubicacion: animal.ubicacion, resultado: 'exito', que: 'imitar' });
     animal.ultimaDecision = { dia: world.dia, minuto: world.minuto, accion: action, motivo: `imitación: ${social.name}`, puntuaciones: [{ accion: action, score: 910 }] };
     updateWorkingMemory(world, animal, action, null, `imitar a ${social.name}`);
-    beginLearningFor(world, animal, action, perceptionIndex);
+    beginLearningFor(world, animal, action, perceptionIndex, byId);
     startAction(world, animal, action, null);
     if (animal.aprendizaje) animal.aprendizaje.pendingImitation = action;
     return;
   }
-  const scores = forced ? null : scoreActions(world, animal, perceptionIndex);
+  const scores = forced ? null : scoreActions(world, animal, perceptionIndex, byId);
   let decision: Candidate;
   if (forced) {
     decision = forced;
@@ -1559,7 +1593,7 @@ function decideAndStart(world: World, animal: Animal, rng: Rng, perceptionIndex?
     jittered.sort((a, b) => b.score - a.score || a.action.localeCompare(b.action));
     decision = jittered[0] ?? { action: 'deambular', target: null, score: 0 };
   }
-  beginLearningFor(world, animal, decision.action, perceptionIndex);
+  beginLearningFor(world, animal, decision.action, perceptionIndex, byId);
   const topScores = (scores ?? [decision])
     .slice(0, 5)
     .map((c) => ({ accion: c.action, score: Math.round(c.score * 10) / 10 }));
@@ -1614,7 +1648,13 @@ function applyLocationRisk(world: World, animal: Animal, rng: Rng): void {
   }
 }
 
-function simulateAnimal(world: World, animal: Animal, rng: Rng, perceptionIndex?: SpatialHashGrid): void {
+function simulateAnimal(
+  world: World,
+  animal: Animal,
+  rng: Rng,
+  perceptionIndex?: SpatialHashGrid,
+  byId?: Map<string, Animal>,
+): void {
   if (!animal.viva) return;
   applyNeeds(world, animal);
   applyLocationRisk(world, animal, rng);
@@ -1643,7 +1683,7 @@ function simulateAnimal(world: World, animal: Animal, rng: Rng, perceptionIndex?
   }
 
   if (!animal.accion) {
-    decideAndStart(world, animal, rng, perceptionIndex);
+    decideAndStart(world, animal, rng, perceptionIndex, byId);
   }
 
   if (animal.accion) {
@@ -1994,7 +2034,10 @@ export function tickWorld(world: World, minutes: number, _foco?: LocationId): Ti
     }
     const absoluteMinute = world.dia * 1440 + world.minuto;
     const rng = mulberry32((world.seed ^ Math.imul(absoluteMinute, 0x9e3779b1)) >>> 0);
-    const perceptionIndex = world.animales.length > 20 ? buildPerceptionIndex(world.animales) : undefined;
+    const aliveArr = world.animales.filter((a) => a.viva);
+    (world as any)._aliveCache = { dia: world.dia, minuto: world.minuto, arr: aliveArr };
+    const byId = new Map(aliveArr.map((a) => [a.id, a]));
+    const perceptionIndex = aliveArr.length > 20 ? buildPerceptionIndex(aliveArr) : undefined;
     for (const animal of world.animales) {
       if (!animal.viva) continue;
       if (animal.salud.vida <= 0) {
@@ -2007,11 +2050,12 @@ export function tickWorld(world: World, minutes: number, _foco?: LocationId): Ti
           : 'agotamiento';
         animal.causaMuerte = causa;
         summary.muertes += 1;
+        invalidateAliveCache(world);
         logEvent(world, 'muerte', `${animal.nombre} murió (${causa}).`);
         continue;
       }
 
-      simulateAnimal(world, animal, rng, perceptionIndex);
+      simulateAnimal(world, animal, rng, perceptionIndex, byId);
     }
     // Limpieza de muertos recientes.
     for (const animal of world.animales) {
@@ -2021,6 +2065,7 @@ export function tickWorld(world: World, minutes: number, _foco?: LocationId): Ti
         animal.stage = 'muerto';
         animal.causaMuerte = animal.salud.infeccion > 30 ? 'infeccion' : animal.salud.heridas > 40 ? 'heridas' : 'hambre';
         summary.muertes += 1;
+        invalidateAliveCache(world);
         logEvent(world, 'muerte', `${animal.nombre} murió (${animal.causaMuerte}).`);
       }
     }
