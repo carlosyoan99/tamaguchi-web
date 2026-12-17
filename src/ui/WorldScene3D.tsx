@@ -920,6 +920,11 @@ export function WorldScene3D({ world, selectedId, selectedLocation, followId, so
         let view = views.get(animal.id);
         if (!view) {
           view = createAnimalView(animal, assets);
+          // Resuelve el punto de aparición antes del primer frame: evita que una
+          // cría o un animal nuevo nazca dentro de un árbol/roca.
+          const spawn = resolveSceneStep(view.group.position, [], obstacles);
+          view.group.position.x = spawn.x;
+          view.group.position.z = spawn.z;
           views.set(animal.id, view);
           animalsGroup.add(view.group);
           void attachModel(view, animal, modelKeyFor(animal));

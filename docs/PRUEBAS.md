@@ -61,7 +61,8 @@ Estado verificado localmente (2026-12-16): `npm test` pasa con **25 archivos,
 `npm run build` y `npm run lint` pasan (solo warnings preexistentes de hooks en
 `WorldPanel.tsx`). Benchmark: 100/200/500/1000 dentro de presupuesto (1000
 animales, 60 min simulados: ~86,6 s). El smoke E2E se ejecutó con Firefox local:
-`count: 100`, `maxPenetraciones: 0`, `maxFuera: 0`. La evidencia pesada B4/C6
+`count: 100`, `maxPenetraciones: 0`, `maxFuera: 0` (3/3 repeticiones con WebGL
+por software). La evidencia pesada B4/C6
 también se ejecutó en local con `HEAVY_TESTS=1` (13 pruebas en verde; la más
 costosa, B4 multi-generación, ~482 s) y se repite semanalmente en GitHub Actions.
 

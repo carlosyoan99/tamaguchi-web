@@ -90,7 +90,12 @@ export function resolveSceneStep(
     const reach = ob.r + 2.5;
     return dx * dx + dz * dz < reach * reach;
   });
-  for (let iter = 0; iter < 3; iter++) {
+  // Varias pasadas: en zonas densas un obstáculo puede empujar hacia otro.
+  // Se itera hasta estabilizar (o agotar el límite) para no dejar penetraciones
+  // transitorias visibles en el render.
+  for (let iter = 0; iter < 4; iter++) {
+    const beforeX = x;
+    const beforeZ = z;
     for (const other of others) {
       const ox = x - other.x;
       const oz = z - other.z;
@@ -104,9 +109,10 @@ export function resolveSceneStep(
         x += 0.03;
       }
     }
-    const solved = resolveCollisions2D({ x, z }, nearby, 0.5, SCENE_BOUNDS, 6);
+    const solved = resolveCollisions2D({ x, z }, nearby, 0.5, SCENE_BOUNDS, 10);
     x = solved.x;
     z = solved.z;
+    if (Math.abs(x - beforeX) < 1e-6 && Math.abs(z - beforeZ) < 1e-6) break;
   }
   return { x, z };
 }
