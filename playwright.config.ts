@@ -6,6 +6,19 @@ import { defineConfig, devices } from '@playwright/test';
  *   PLAYWRIGHT_FIREFOX_EXECUTABLE=/ruta/a/firefox npx playwright test --project=firefox
  */
 const firefoxExecutable = process.env.PLAYWRIGHT_FIREFOX_EXECUTABLE;
+/**
+ * En runners sin GPU (GitHub Actions) Firefox necesita WebGL por software
+ * (Mesa llvmpipe) y permisos explícitos para crear el contexto.
+ * Se activa con PLAYWRIGHT_SOFTWARE_WEBGL=1 y LIBGL_ALWAYS_SOFTWARE=1.
+ */
+const softwareWebgl = process.env.PLAYWRIGHT_SOFTWARE_WEBGL === '1';
+const firefoxUserPrefs = softwareWebgl
+  ? {
+      'webgl.force-enabled': true,
+      'gfx.webrender.software': true,
+      'layers.acceleration.disabled': true,
+    }
+  : undefined;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -21,6 +34,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Firefox'],
         launchOptions: firefoxExecutable ? { executablePath: firefoxExecutable } : undefined,
+        firefoxUserPrefs,
       },
     },
   ],

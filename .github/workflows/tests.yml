@@ -42,7 +42,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps firefox
+      - name: Mesa software para WebGL sin GPU
+        run: sudo apt-get install -y --no-install-recommends libgl1-mesa-dri libegl-mesa0 libglx-mesa0
       - run: npx playwright test --project=firefox
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          MOZ_WEBRENDER: '1'
+          PLAYWRIGHT_SOFTWARE_WEBGL: '1'
       - name: Upload Playwright artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4

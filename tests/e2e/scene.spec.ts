@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('escena 3D real en navegador (Firefox) no presenta penetraciones tras N frames', async ({ page }) => {
   await page.goto('/');
   // espera a que la escena 3D esté lista
-  await page.waitForFunction(() => (window as any).__tamaScene?.ready === true, null, { timeout: 30_000 });
+  await page.waitForFunction(() => (window as any).__tamaScene?.ready === true, null, { timeout: 60_000 });
   // deja correr frames reales y muestrea varios instantes (detecta penetraciones transitorias)
   await page.waitForTimeout(2000);
   let maxPenetraciones = 0;
